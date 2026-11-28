@@ -44,7 +44,7 @@ export function AppShell({
         title={t("Go to Payments")}
         className="flex h-16 items-center gap-3 border-b border-slate-200 px-5 transition-colors hover:bg-slate-50"
       >
-        <Image src="/logo.png" alt="" width={34} height={34} className="rounded-full" priority />
+        <Image src="/logo.png" alt="" unoptimized width={34} height={34} className="rounded-full" priority />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-900">{dormitoryName}</p>
           <p className="truncate text-xs text-slate-500">{t("Admin")}</p>

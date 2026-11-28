@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
-          <Image src="/logo.png" alt="" width={72} height={72} className="rounded-full" priority />
+          <Image src="/logo.png" alt="" unoptimized width={72} height={72} className="rounded-full" priority />
           <h1 className="mt-4 text-xl font-semibold text-slate-900">{t("Dormitory Administration")}</h1>
           <p className="mt-1 text-sm text-slate-500">{t("Sign in to manage dormitory payments")}</p>
         </div>
