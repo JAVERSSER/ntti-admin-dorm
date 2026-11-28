@@ -36,3 +36,16 @@ export async function setInstitutionActive(id: string, active: boolean): Promise
     return { ok: true, message: active ? "Institution activated." : "Institution deactivated." };
   });
 }
+
+/** Permanently remove a school. Past records keep the name as text. */
+export async function deleteInstitution(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await assertAdmin();
+    const supabase = await createClient();
+    const { data, error } = await supabase.from("institutions").delete().eq("id", z.uuid().parse(id)).select("id");
+    if (error) return { ok: false, error: dbErrorMessage(error) };
+    if (!data?.length) return { ok: false, error: "School not found or you are not allowed to delete it." };
+    revalidatePath("/institutions");
+    return { ok: true, message: "School deleted." };
+  });
+}

@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
-import { keptMonths } from "@/lib/format";
+import { monthOptions } from "@/lib/format";
 
 /** Run the cleanup at most once an hour per server instance. */
 const INTERVAL_MS = 60 * 60 * 1000;
@@ -8,16 +8,22 @@ const BATCH = 500;
 let lastRun = 0;
 
 /**
+ * Payment records are proof of who paid: keep them for years (accounting and
+ * disputes), not just the months the admin pages show (KEPT_MONTHS).
+ */
+export const PAYMENT_RETENTION_MONTHS = 60;
+
+/**
  * Auto clean: permanently delete payment submissions (and their screenshots in
- * the "payment-slips" bucket) paid for any month older than the kept months (see KEPT_MONTHS).
- * Only this month and the 2 months before it are kept.
+ * the "payment-slips" bucket) paid for a month older than PAYMENT_RETENTION_MONTHS.
+ * Each deletion is written to audit_logs by a database trigger.
  */
 export async function cleanupOldPayments({ force = false } = {}): Promise<number> {
   if (!force && Date.now() - lastRun < INTERVAL_MS) return 0;
   lastRun = Date.now();
   let total = 0;
 
-  const oldest = keptMonths().at(-1)!.value; // oldest kept month, YYYY-MM
+  const oldest = monthOptions(PAYMENT_RETENTION_MONTHS).at(-1)!.value; // oldest kept month, YYYY-MM
   const cutoff = `${oldest}-01`;
   const supabase = createServiceClient();
 

@@ -32,3 +32,16 @@ export async function setRoomActive(id: string, active: boolean): Promise<Action
     return { ok: true, message: active ? "Room activated." : "Room hidden from the payment form." };
   });
 }
+
+/** Permanently remove a room. Past records keep the name as text. */
+export async function deleteRoom(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await assertAdmin();
+    const supabase = await createClient();
+    const { data, error } = await supabase.from("rooms").delete().eq("id", z.uuid().parse(id)).select("id");
+    if (error) return { ok: false, error: dbErrorMessage(error) };
+    if (!data?.length) return { ok: false, error: "Room not found or you are not allowed to delete it." };
+    revalidatePath("/rooms");
+    return { ok: true, message: "Room deleted." };
+  });
+}

@@ -8,6 +8,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
 import { editAdminSchema, newAdminSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
+import { getT } from "@/i18n/server";
 
 /** Set the monthly fee (USD) that every dynamic ABA PayWay KHQR on the payment form asks for. */
 export async function updateMonthlyFee(formData: FormData): Promise<ActionResult> {
@@ -22,7 +23,7 @@ export async function updateMonthlyFee(formData: FormData): Promise<ActionResult
     const { error } = await supabase.from("app_settings").update({ monthly_fee_usd: fee, updated_by: admin.id }).eq("id", 1);
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/settings");
-    return { ok: true, message: `Monthly fee set to $${fee.toFixed(2)}. New payment QRs use this amount.` };
+    return { ok: true, message: (await getT())("Monthly fee set to {fee}. New payment QRs use this amount.", { fee: `$${fee.toFixed(2)}` }) };
   });
 }
 
@@ -52,7 +53,7 @@ export async function createAdmin(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: dbErrorMessage(insErr) };
     }
     revalidatePath("/settings");
-    return { ok: true, message: `Administrator ${input.username} created. Share the password securely.` };
+    return { ok: true, message: (await getT())("Administrator {name} created. Share the password securely.", { name: input.username }) };
   });
 }
 
@@ -139,7 +140,7 @@ export async function deleteAdmin(id: string): Promise<ActionResult> {
     if (error) return { ok: false, error: dbErrorMessage(error) };
 
     const { error: authErr } = await createServiceClient().auth.admin.deleteUser(adminId);
-    if (authErr) return { ok: false, error: `Could not delete sign-in account: ${authErr.message}` };
+    if (authErr) return { ok: false, error: (await getT())("Could not delete sign-in account: {error}", { error: authErr.message }) };
 
     revalidatePath("/settings");
     return { ok: true, message: "Administrator removed. They can no longer sign in." };

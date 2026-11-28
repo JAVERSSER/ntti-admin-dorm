@@ -6,6 +6,7 @@ import { Modal } from "./modal";
 import { Field, Textarea } from "./field";
 import { useAction } from "./use-action";
 import type { ActionResult } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 /**
  * Button that opens a confirmation modal before running a server action.
@@ -15,13 +16,14 @@ export function ConfirmAction({
   action,
   title,
   description,
-  confirmLabel = "Confirm",
+  confirmLabel,
   children,
   variant = "secondary",
   confirmVariant = "primary",
   size = "sm",
   requireReason,
-  reasonLabel = "Reason",
+  reasonLabel,
+  label,
 }: {
   action: (reason?: string) => Promise<ActionResult<unknown>>;
   title: string;
@@ -33,7 +35,10 @@ export function ConfirmAction({
   size?: ButtonProps["size"];
   requireReason?: boolean;
   reasonLabel?: string;
+  /** Accessible name and tooltip, for an icon-only trigger. */
+  label?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const { run, pending, fieldErrors } = useAction(action, {
@@ -46,7 +51,7 @@ export function ConfirmAction({
 
   return (
     <>
-      <Button variant={variant} size={size} onClick={() => setOpen(true)}>
+      <Button variant={variant} size={size} onClick={() => setOpen(true)} aria-label={label} title={label}>
         {children}
       </Button>
       <Modal
@@ -58,7 +63,7 @@ export function ConfirmAction({
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant={confirmVariant}
@@ -66,13 +71,13 @@ export function ConfirmAction({
               disabled={!reasonOk}
               onClick={() => run(requireReason ? reason : undefined)}
             >
-              {confirmLabel}
+              {confirmLabel ?? t("Confirm")}
             </Button>
           </>
         }
       >
         {requireReason && (
-          <Field label={reasonLabel} htmlFor="confirm-reason" required error={fieldErrors.reason} hint="At least 5 characters. Saved to the audit log.">
+          <Field label={reasonLabel ?? t("Reason")} htmlFor="confirm-reason" required error={fieldErrors.reason} hint={t("At least 5 characters. Saved to the audit log.")}>
             <Textarea id="confirm-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
           </Field>
         )}

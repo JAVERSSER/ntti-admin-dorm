@@ -23,6 +23,8 @@ export interface SubmissionLite {
   student_name: string;
   status: SubmissionStatus;
   created_at: string;
+  /** Set for ABA PayWay payments; screenshots have none. */
+  amount?: number | string | null;
 }
 
 /**

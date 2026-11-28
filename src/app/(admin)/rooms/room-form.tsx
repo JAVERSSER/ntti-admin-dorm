@@ -8,8 +8,10 @@ import { Modal } from "@/components/ui/modal";
 import { useAction } from "@/components/ui/use-action";
 import { saveRoom } from "./actions";
 import type { Room } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 export function RoomFormButton({ room }: { room?: Room }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { run, pending, fieldErrors, setFieldErrors } = useAction(saveRoom, { onSuccess: () => setOpen(false) });
   const formId = room ? `room-${room.id}` : "room-new";
@@ -18,11 +20,11 @@ export function RoomFormButton({ room }: { room?: Room }) {
     <>
       {room ? (
         <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          <Pencil className="h-3.5 w-3.5" /> Edit
+          <Pencil className="h-3.5 w-3.5" /> {t("Edit")}
         </Button>
       ) : (
         <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" /> Add room
+          <Plus className="h-4 w-4" /> {t("Add room")}
         </Button>
       )}
       <Modal
@@ -31,12 +33,12 @@ export function RoomFormButton({ room }: { room?: Room }) {
           setOpen(false);
           setFieldErrors({});
         }}
-        title={room ? `Edit room ${room.name}` : "Add room"}
+        title={room ? t("Edit room {name}", { name: room.name }) : t("Add room")}
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" form={formId} loading={pending}>Save</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{t("Cancel")}</Button>
+            <Button type="submit" form={formId} loading={pending}>{t("Save")}</Button>
           </>
         }
       >
@@ -47,7 +49,7 @@ export function RoomFormButton({ room }: { room?: Room }) {
             run(room?.id ?? null, new FormData(e.currentTarget));
           }}
         >
-          <Field label="Room name" htmlFor={`${formId}-name`} required error={fieldErrors.name} hint="e.g. A101">
+          <Field label={t("Room name")} htmlFor={`${formId}-name`} required error={fieldErrors.name} hint={t("e.g. A101")}>
             <Input id={`${formId}-name`} name="name" defaultValue={room?.name} maxLength={40} required autoFocus />
           </Field>
         </form>

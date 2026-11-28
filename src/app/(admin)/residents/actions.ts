@@ -7,23 +7,25 @@ import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
 import { residentSchema } from "@/lib/validation";
 import { parseCsv } from "@/lib/csv";
-import { checkResidentHeader, residentHeaderColumns, unguardCell } from "@/lib/resident-csv";
+import { readFirstSheet } from "@/lib/xlsx";
+import { RESIDENT_COLUMNS, checkResidentTable, unguardCell } from "@/lib/resident-csv";
 import type { ActionResult } from "@/lib/types";
+import { getT } from "@/i18n/server";
+import { syncResidentLists } from "@/lib/resident-lists";
 
 export async function saveResident(id: string | null, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     await assertAdmin();
-    const input = residentSchema.parse(formToObject(formData));
     const supabase = await createClient();
+    // A value typed with "Type another…" is added to its list (Rooms, Degrees, Majors, Grades, Schools).
+    const {
+      residents: [input],
+    } = await syncResidentLists(supabase, [residentSchema.parse(formToObject(formData))]);
     const { error } = id
       ? await supabase.from("dorm_residents").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("dorm_residents").insert(input);
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    // Students choose their room before their name, so the room must exist on the form.
-    const { data: known } = await supabase.from("rooms").select("id").ilike("name", input.room.replace(/[%_\\]/g, "\\$&")).limit(1);
-    if (known && known.length === 0) await supabase.from("rooms").insert({ name: input.room });
     revalidatePath("/residents");
-    revalidatePath("/rooms");
     return { ok: true, message: id ? "Resident updated." : "Resident added." };
   });
 }
@@ -39,33 +41,53 @@ export async function setResidentActive(id: string, active: boolean): Promise<Ac
   });
 }
 
+/** Remove a resident for good. Their past payment screenshots are kept (they match by name, not by id). */
+export async function deleteResident(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await assertAdmin();
+    const supabase = await createClient();
+    const { error } = await supabase.from("dorm_residents").delete().eq("id", z.uuid().parse(id));
+    if (error) return { ok: false, error: dbErrorMessage(error) };
+    revalidatePath("/residents");
+    return { ok: true, message: "Resident deleted." };
+  });
+}
+
 /**
- * Import residents from a CSV. The header row must match the Export file exactly (older exports without the
- * degree column are accepted too; then degree is left unchanged on existing residents). A row whose room + name already
- * exists updates that resident; any other row is added. Nothing is deleted.
+ * Import residents from an Excel (.xlsx, first sheet) or CSV file that follows the sample file (/residents/sample) exactly: same columns,
+ * same order, no extra columns or cells. Anything else is rejected and nothing is imported.
+ * A row whose room + name already exists updates that resident; any other row is added. Nothing is deleted.
  */
 export async function importResidents(formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     await assertAdmin();
+    const t = await getT();
     const file = formData.get("file");
-    if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a CSV file." };
+    if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an Excel (.xlsx) or CSV file." };
     if (file.size > 2 * 1024 * 1024) return { ok: false, error: "File is too large (max 2 MB)." };
-    if (!/\.csv$/i.test(file.name)) {
+    const isXlsx = /\.xlsx$/i.test(file.name);
+    if (!isXlsx && !/\.csv$/i.test(file.name)) {
       return {
         ok: false,
-        error: /\.xlsx?$/i.test(file.name)
-          ? "File not supported: Excel files can't be uploaded. In Excel choose File → Save As → “CSV UTF-8”, then upload that."
-          : "File not supported: upload a .csv file in the same format as Export.",
+        error: /\.xls$/i.test(file.name)
+          ? "Rejected: old Excel files (.xls) are not supported. In Excel choose File → Save As → “Excel Workbook (.xlsx)”, then upload that."
+          : "Rejected: upload the sample Excel (.xlsx) or a .csv file that follows it.",
       };
     }
 
-    const table = parseCsv(await file.text());
-    if (table.length === 0) return { ok: false, error: "File not supported: the file is empty." };
-    const headerError = checkResidentHeader(table[0]);
-    if (headerError) return { ok: false, error: headerError };
-    if (table.length < 2) return { ok: false, error: "The file has no data rows." };
-    if (table.length > 2001) return { ok: false, error: "Too many rows (max 2,000)." };
-    const columns = residentHeaderColumns(table[0])!;
+    let table: string[][];
+    try {
+      table = isXlsx ? await readFirstSheet(await file.arrayBuffer(), "Students") : parseCsv(await file.text());
+    } catch {
+      return { ok: false, error: "Rejected: this file can't be opened. Save it again in Excel as .xlsx or CSV UTF-8." };
+    }
+    const layoutError = checkResidentTable(table, t);
+    if (layoutError) {
+      // The sample's "Students" sheet was deleted or renamed: say so instead of listing columns.
+      const missingSheet = isXlsx && (table as { found?: boolean }).found === false;
+      return { ok: false, error: missingSheet ? t("Rejected: the “Students” sheet is missing. Put your students in the “Students” sheet of the sample file (don't delete or rename it), then upload again.") : layoutError };
+    }
+    const columns = RESIDENT_COLUMNS;
 
     const parsed: z.infer<typeof residentSchema>[] = [];
     const problems: string[] = [];
@@ -77,7 +99,7 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
       });
       const res = residentSchema.safeParse(obj);
       if (!res.success) {
-        problems.push(`row ${i + 2}: ${res.error.issues[0].message}`);
+        problems.push(t("row {n}: {problem}", { n: i + 2, problem: t(res.error.issues[0].message) }));
         return;
       }
       const key = `${res.data.room.toLowerCase()}|${res.data.full_name.toLowerCase()}`;
@@ -86,10 +108,15 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
       parsed.push(res.data);
     });
     if (problems.length) {
-      return { ok: false, error: `Nothing imported. Fix ${problems.length} row(s): ${problems.slice(0, 5).join("; ")}${problems.length > 5 ? "…" : ""}` };
+      return { ok: false, error: t("Rejected: nothing imported. Fix {n} row(s): {rows}", { n: problems.length, rows: `${problems.slice(0, 5).join("; ")}${problems.length > 5 ? "…" : ""}` }) };
     }
 
     const supabase = await createClient();
+    // Add every room, degree, major, grade and school the file uses to its list; schools are stored by code.
+    const synced = await syncResidentLists(supabase, parsed);
+    parsed.splice(0, parsed.length, ...synced.residents);
+    const newRooms = synced.newRooms;
+
     const { data: existing, error: readError } = await supabase.from("dorm_residents").select("id, room, full_name").limit(5000);
     if (readError) return { ok: false, error: dbErrorMessage(readError) };
     const ids = new Map(existing.map((r) => [`${r.room.toLowerCase()}|${r.full_name.toLowerCase()}`, r.id as string]));
@@ -108,15 +135,12 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
       if (error) return { ok: false, error: dbErrorMessage(error) };
     }
 
-    // Make sure every room used is also offered on the payment form.
-    const rooms = [...new Set(parsed.map((r) => r.room))];
-    const { data: known } = await supabase.from("rooms").select("name");
-    const knownSet = new Set((known ?? []).map((r) => (r.name as string).toLowerCase()));
-    const newRooms = rooms.filter((r) => !knownSet.has(r.toLowerCase()));
-    if (newRooms.length) await supabase.from("rooms").insert(newRooms.map((name) => ({ name })));
-
     revalidatePath("/residents");
-    revalidatePath("/rooms");
-    return { ok: true, message: `Imported: ${inserts.length} added, ${updates.length} updated${newRooms.length ? `, ${newRooms.length} new room(s)` : ""}.` };
+    return {
+      ok: true,
+      message: newRooms
+        ? t("Upload passed: {added} added, {updated} updated, {rooms} new room(s).", { added: inserts.length, updated: updates.length, rooms: newRooms })
+        : t("Upload passed: {added} added, {updated} updated.", { added: inserts.length, updated: updates.length }),
+    };
   });
 }

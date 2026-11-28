@@ -2,7 +2,9 @@
 // They use the same sizes, borders and spacing as the real PageHeader, StatCard,
 // FilterBar, Table and Card, so the page does not jump when the data arrives.
 import type { ReactNode } from "react";
+import { tableMinWidth } from "./table-width";
 import { cn } from "./cn";
+import { PAGE_SIZE } from "./pagination";
 
 export function Bone({ className }: { className?: string }) {
   return <div className={cn("rounded bg-slate-200/80", className)} />;
@@ -31,7 +33,7 @@ export function SkeletonHeader({ buttons = 1 }: { buttons?: number }) {
               key={i}
               className={cn(
                 "h-10 rounded-lg",
-                i === buttons - 1 ? "w-28 bg-blue-200/70" : "w-24 border border-slate-200 bg-white",
+                i === buttons - 1 ? "w-28 bg-blue-200/70" : "w-24 border border-slate-200 bg-surface",
               )}
             />
           ))}
@@ -41,17 +43,22 @@ export function SkeletonHeader({ buttons = 1 }: { buttons?: number }) {
   );
 }
 
-/** Same as StatCard: label, big number, icon box on the right. */
-export function SkeletonStats({ count, className }: { count: number; className?: string }) {
+/**
+ * Same as StatCard: label, big number, icon box on the right.
+ * `cols` and `className` replace the defaults (cn() does not merge Tailwind classes),
+ * so pass the same grid columns and bottom margin as the real page.
+ */
+export function SkeletonStats({ count, cols = "grid-cols-2", className = "mb-6" }: { count: number; cols?: string; className?: string }) {
   return (
-    <div className={cn("mb-6 grid grid-cols-2 gap-3", className)}>
+    <div className={cn("grid gap-3", cols, className)}>
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div key={i} className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <Bone className="h-3 w-16 bg-slate-200/60" />
-              <Bone className="h-7 w-12" />
-              <Bone className="h-3 w-24 bg-slate-200/50" />
+            {/* Line boxes match StatCard's text lines (label, 2xl value, hint), so the height is the same. */}
+            <div className="min-w-0 flex-1">
+              <div className="flex h-4 items-center"><Bone className="h-3 w-16 bg-slate-200/60" /></div>
+              <div className="mt-1.5 flex h-8 items-center"><Bone className="h-7 w-20" /></div>
+              <div className="mt-1 flex h-4 items-center"><Bone className="h-3 w-28 bg-slate-200/50" /></div>
             </div>
             <div className="h-9 w-9 rounded-lg bg-slate-100" />
           </div>
@@ -62,7 +69,7 @@ export function SkeletonStats({ count, className }: { count: number; className?:
 }
 
 export function SkeletonCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>{children}</div>;
+  return <div className={cn("rounded-xl border border-slate-200 bg-surface shadow-sm", className)}>{children}</div>;
 }
 
 /** Same as FilterBar: search box on top, filter dropdowns in a grid below. */
@@ -81,31 +88,104 @@ export function SkeletonFilterBar({ selects = 0 }: { selects?: number }) {
   );
 }
 
-/** Same as Table: grey header row, then rows with dividers. `cols` are the cell widths (Tailwind classes). */
-export function SkeletonTable({ cols, rows = 8, actions = true }: { cols: string[]; rows?: number; actions?: boolean }) {
+/** One column of SkeletonTable: same `width` as the page's SortableTable column. */
+export type SkeletonColumn = {
+  /** CSS width, copied from the real column (e.g. "8rem"); columns without one share the rest. */
+  width?: string;
+  /** Width of the grey bar inside the cell; use % classes (w-3/4) so it always fits the column. */
+  bone?: string;
+  /**
+   * What the cell holds: one text line, two lines (name + small note), a status badge,
+   * a badge with a small date line under it, or a small button.
+   */
+  kind?: "text" | "two" | "badge" | "badge-note" | "button";
+  /** Right-aligned column (amounts, Actions). */
+  right?: boolean;
+  /** For the Actions column: the width of each small button. */
+  buttons?: string[];
+};
+
+/**
+ * Same as SortableTable: a fixed-layout table as wide as its box, with the same column widths,
+ * padding and row heights (py-3 + 32px buttons = 56px rows; 60px when cells have two lines).
+ * Every grey bar sits inside its own column, so nothing sticks out of the card.
+ */
+export function SkeletonTable({ columns, rows = PAGE_SIZE }: { columns: SkeletonColumn[]; rows?: number }) {
   return (
-    <div className="overflow-hidden">
-      <div className="flex items-center gap-6 border-b border-slate-200 bg-slate-50 px-4 py-3.5">
-        {cols.map((w, i) => (
-          <Bone key={i} className={cn("h-3 bg-slate-200", w)} />
-        ))}
-        {actions && <Bone className="ml-auto h-3 w-14 bg-slate-200" />}
-      </div>
-      <div className="divide-y divide-slate-100">
-        {Array.from({ length: rows }).map((_, r) => (
-          <div key={r} className="flex items-center gap-6 px-4 py-3.5">
-            {cols.map((w, i) => (
-              <Bone key={i} className={cn("h-4", w, i === 0 ? "bg-slate-200" : "bg-slate-100")} />
+    <div className="overflow-x-auto">
+      <table className="w-full table-fixed divide-y divide-slate-200 text-sm" style={{ minWidth: tableMinWidth(columns.map((c) => c.width)) }}>
+        <colgroup>
+          {columns.map((c, i) => (
+            <col key={i} style={c.width ? { width: c.width } : undefined} />
+          ))}
+        </colgroup>
+        <thead className="bg-slate-50">
+          <tr>
+            {columns.map((c, i) => (
+              <th key={i} scope="col" className="px-4 py-3">
+                <div className={cn("flex h-4 items-center", c.right && "justify-end")}>
+                  <Bone className={cn("h-3 bg-slate-200", c.buttons ? "w-14" : "w-1/2 max-w-24")} />
+                </div>
+              </th>
             ))}
-            {actions && (
-              <div className="ml-auto flex gap-1">
-                <div className="h-8 w-12 rounded-lg bg-slate-100" />
-                <div className="h-8 w-14 rounded-lg bg-slate-100" />
-              </div>
-            )}
-          </div>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 bg-white">
+          {Array.from({ length: rows }).map((_, r) => (
+            <tr key={r}>
+              {columns.map((c, i) => (
+                <td key={i} className="overflow-hidden px-4 py-3 align-middle">
+                  <SkeletonCell column={c} first={i === 0} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SkeletonCell({ column: c, first }: { column: SkeletonColumn; first: boolean }) {
+  const bone = c.bone ?? "w-2/3";
+  const align = c.right ? "justify-end" : "";
+  if (c.buttons) {
+    return (
+      <div className="flex h-8 justify-end gap-1">
+        {c.buttons.map((w, i) => (
+          <div key={i} className={cn("h-8 shrink-0 rounded-lg bg-slate-100", w)} />
         ))}
       </div>
+    );
+  }
+  if (c.kind === "button") return <div className={cn("h-8 rounded-lg bg-slate-100", bone)} />;
+  if (c.kind === "badge") {
+    return (
+      <div className={cn("flex h-5 items-center", align)}>
+        <div className={cn("h-5 max-w-full rounded-full bg-slate-100", c.bone ?? "w-14")} />
+      </div>
+    );
+  }
+  if (c.kind === "badge-note") {
+    // Same height as a badge with a small date line under it (39px, so 64px rows).
+    return (
+      <div className="flex h-[39px] flex-col justify-center gap-2">
+        <div className={cn("h-5 max-w-full rounded-full bg-slate-100", c.bone ?? "w-14")} />
+        <Bone className="h-3 w-3/4 max-w-full bg-slate-100/70" />
+      </div>
+    );
+  }
+  if (c.kind === "two") {
+    return (
+      <div className={cn("flex h-9 flex-col justify-center gap-1.5", c.right ? "items-end" : "items-start")}>
+        <Bone className={cn("h-4 max-w-full bg-slate-100", bone)} />
+        <Bone className={cn("h-3 max-w-full bg-slate-100/70", c.right ? "w-1/2" : "w-1/2 max-w-32")} />
+      </div>
+    );
+  }
+  return (
+    <div className={cn("flex h-5 items-center", align)}>
+      <Bone className={cn("h-4 max-w-full", bone, first ? "bg-slate-200" : "bg-slate-100")} />
     </div>
   );
 }

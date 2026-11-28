@@ -6,7 +6,7 @@ export const MONTHS = [
 /** Fallback grade list, used only until the "grades" table exists (admins manage it on the Grades page). */
 export const GRADES = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "C1", "C2", "C3"];
 
-/** Degree suggestions on the resident form (admins can still type another). */
+/** Fallback degree list, used only until the "degrees" table exists (admins manage it on the Degrees page). */
 export const DEGREES = ["Bachelor's degree", "Associate degree", "C1", "C2", "C3"];
 
 /** Dormitory local time zone (Cambodia, UTC+7, no DST). */

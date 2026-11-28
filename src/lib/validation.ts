@@ -29,9 +29,16 @@ export const residentSchema = z.object({
   note: optionalText(500),
 });
 
+export const degreeSchema = z.object({
+  name: z.preprocess(trimmed, z.string().min(1, "Degree name is required").max(80)),
+});
+
+export const majorSchema = z.object({
+  name: z.preprocess(trimmed, z.string().min(1, "Major name is required").max(160)),
+});
+
 export const gradeSchema = z.object({
   name: z.preprocess(trimmed, z.string().min(1, "Grade name is required").max(40)),
-  sort_order: z.coerce.number().int().min(0).max(10000).default(0),
 });
 
 export const reviewSchema = z.object({
@@ -48,11 +55,19 @@ const usernameField = z.preprocess(
     .regex(/^[A-Za-z0-9._-]{3,32}$/, "3–32 characters: letters, numbers, . _ -"),
 );
 
+/** Admin passwords: long enough that guessing is not practical. */
+const passwordField = z
+  .string()
+  .min(12, "Use at least 12 characters")
+  .max(72, "Use at most 72 characters")
+  .refine((v) => v.trim().length === v.length, "Do not start or end with a space")
+  .refine((v) => !/^(.)\1+$/.test(v) && !/^(admin|password|123456)/i.test(v), "This password is too easy to guess");
+
 export const newAdminSchema = z.object({
   username: usernameField,
   email: z.email(),
   role: z.enum(["admin", "super_admin"]),
-  password: z.string().min(1, "Enter a password"),
+  password: passwordField,
 });
 
 /** Flatten a ZodError into fieldErrors for forms. */
@@ -71,6 +86,24 @@ export const editAdminSchema = z.object({
   role: z.enum(["admin", "super_admin"]).optional(),
   password: z.preprocess(
     (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
-    z.string().min(1).optional(),
+    passwordField.optional(),
   ),
+});
+
+export const EXPENSE_CATEGORIES = [
+  { value: "security", label: "Security guard" },
+  { value: "cleaning", label: "Cleaning" },
+  { value: "utilities", label: "Water & electricity" },
+  { value: "repair", label: "Repair & maintenance" },
+  { value: "equipment", label: "New equipment" },
+  { value: "other", label: "Other" },
+] as const;
+
+export const expenseSchema = z.object({
+  category: z.enum(["security", "cleaning", "utilities", "repair", "equipment", "other"], "Choose a category"),
+  title: z.preprocess(trimmed, z.string().min(2, "Describe the expense").max(160)),
+  amount: z.coerce.number("Enter an amount").min(0.01, "Enter an amount").max(1000000),
+  for_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month").transform((m) => `${m}-01`),
+  spent_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
+  note: optionalText(500),
 });

@@ -1,4 +1,7 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useT } from "@/i18n/client";
 import { Inbox } from "lucide-react";
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {
@@ -13,9 +16,10 @@ export function EmptyState({ title, description, action, icon }: { title: string
 }
 
 export function ErrorNotice({ message }: { message: string }) {
+  const t = useT();
   return (
-    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-      {message}
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+      {t(message)}
     </div>
   );
 }

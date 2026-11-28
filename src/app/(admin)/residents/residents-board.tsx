@@ -2,9 +2,10 @@
 
 import { useMemo, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CheckCircle2, UserX, Users } from "lucide-react";
-import { formatNumber } from "@/lib/format";
+import { CheckCircle2, Coins, LogIn, LogOut, Trash2, UserX, Users } from "lucide-react";
+import { formatDate, formatNumber } from "@/lib/format";
 import { nameKey, type PayState } from "@/lib/match";
+import { formatUsd } from "@/lib/money";
 import { Card } from "@/components/ui/card";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { StatCard } from "@/components/ui/stat-card";
@@ -12,9 +13,10 @@ import { Badge } from "@/components/ui/badge";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { ResidentFormButton } from "./resident-form";
-import { setResidentActive } from "./actions";
+import { ResidentFormButton, type ResidentFormOptions } from "./resident-form";
+import { deleteResident, setResidentActive } from "./actions";
 import type { DormResident } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 const STATES: Record<PayState, { label: string; tone: "green" | "yellow" | "red" | "gray" }> = {
   paid: { label: "Paid", tone: "green" },
@@ -23,15 +25,17 @@ const STATES: Record<PayState, { label: string; tone: "green" | "yellow" | "red"
   unpaid: { label: "Not paid", tone: "gray" },
 };
 
-/** Sort order for the payment column: paid first, then waiting, rejected, not paid. */
-const STATE_ORDER: Record<PayState, number> = { paid: 0, pending: 1, rejected: 2, unpaid: 3 };
-
 /** Payment filter values, also used by the stat cards: "notpaid" = no payment or rejected. */
 const PAY_FILTERS = [
   { value: "paid", label: "Paid" },
   { value: "notpaid", label: "Not paid" },
 ] as const;
 type PayFilter = (typeof PAY_FILTERS)[number]["value"] | "";
+
+/** Case-insensitive match, like the counts on the Schools / Degrees / Majors / Grades pages. */
+function same(value: string | null, filter: string): boolean {
+  return (value ?? "").trim().toLowerCase() === filter.trim().toLowerCase();
+}
 
 function payMatches(state: PayState | null, pay: PayFilter): boolean {
   return pay === "notpaid" ? state === "unpaid" || state === "rejected" : state === pay;
@@ -44,6 +48,10 @@ export type ResidentRow = DormResident & {
   submittedAt: string | null;
   /** Room the screenshot was sent as, when it differs from the resident's room. */
   sentAsRoom: string | null;
+  /** Money received for the month (USD). */
+  paid: number;
+  /** Money still owed for the month (USD); 0 when no fee is set or moved out. */
+  remaining: number;
 };
 
 /**
@@ -53,23 +61,31 @@ export type ResidentRow = DormResident & {
 export function ResidentsBoard({
   rows,
   periodLabel,
+  fee,
   rooms,
   schools,
   grades,
   degrees,
+  majors,
+  formOptions,
   monthSelect,
   notice,
 }: {
   rows: ResidentRow[];
   periodLabel: string;
+  /** Monthly fee from Settings; null when not set. */
+  fee: number | null;
   rooms: string[];
   schools: string[];
   grades: string[];
   degrees: string[];
+  majors: string[];
+  formOptions: ResidentFormOptions;
   monthSelect: ReactNode;
   /** Shown between the cards and the table. */
   notice?: ReactNode;
 }) {
+  const t = useT();
   const params = useSearchParams();
   const pathname = usePathname();
   const payParam = params.get("pay") ?? "";
@@ -77,6 +93,8 @@ export function ResidentsBoard({
   const room = params.get("room") ?? "";
   const school = params.get("school") ?? "";
   const grade = params.get("grade") ?? "";
+  const degree = params.get("degree") ?? "";
+  const major = params.get("major") ?? "";
   const showMoved = params.get("show") === "moved";
   const q = nameKey(params.get("q") ?? "");
 
@@ -87,18 +105,29 @@ export function ResidentsBoard({
     for (const r of active) if (r.state) c[r.state] += 1;
     return c;
   }, [active]);
+  const money = useMemo(() => {
+    let paid = 0;
+    let remaining = 0;
+    for (const r of active) {
+      paid += r.paid;
+      remaining += r.remaining;
+    }
+    return { due: fee ? fee * active.length : 0, paid, remaining };
+  }, [active, fee]);
 
   const visible = useMemo(
     () =>
       (showMoved ? moved : active).filter((r) => {
         if (room && r.room !== room) return false;
-        if (school && r.institution !== school) return false;
-        if (grade && r.grade !== grade) return false;
+        if (school && !same(r.institution, school)) return false;
+        if (grade && !same(r.grade, grade)) return false;
+        if (degree && !same(r.degree, degree)) return false;
+        if (major && !same(r.major, major)) return false;
         if (q && !nameKey(r.full_name).includes(q)) return false;
         if (pay && !showMoved && !payMatches(r.state, pay)) return false;
         return true;
       }),
-    [active, moved, showMoved, room, school, grade, q, pay],
+    [active, moved, showMoved, room, school, grade, degree, major, q, pay],
   );
 
   // Update the address bar without asking the server for a new page.
@@ -113,15 +142,22 @@ export function ResidentsBoard({
   const onList = !showMoved;
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Residents" value={formatNumber(active.length)} icon={<Users className="h-5 w-5" />} accent="blue" hint={periodLabel} onClick={() => choosePay("")} selected={onList && !pay} />
-        <StatCard label="Paid" value={formatNumber(counts.paid)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" onClick={() => choosePay("paid")} selected={onList && pay === "paid"} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label={t("Residents")} value={formatNumber(active.length)} icon={<Users className="h-5 w-5" />} accent="blue" hint={periodLabel} onClick={() => choosePay("")} selected={onList && !pay} />
         <StatCard
-          label="Not paid"
+          label={t("Total due")}
+          value={fee ? formatUsd(money.due) : "—"}
+          icon={<Coins className="h-5 w-5" />}
+          accent="slate"
+          hint={fee ? `${formatNumber(active.length)} × ${formatUsd(fee)}` : t("Set the monthly fee in Settings")}
+        />
+        <StatCard label={t("Paid")} value={formatNumber(counts.paid)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" hint={t("{amount} collected", { amount: formatUsd(money.paid) })} onClick={() => choosePay("paid")} selected={onList && pay === "paid"} />
+        <StatCard
+          label={t("Not paid")}
           value={formatNumber(counts.unpaid + counts.rejected)}
           icon={<UserX className="h-5 w-5" />}
           accent="red"
-          hint={counts.rejected ? `${counts.rejected} rejected` : undefined}
+          hint={[fee ? t("{amount} remaining", { amount: formatUsd(money.remaining) }) : null, counts.rejected ? t("{n} rejected", { n: counts.rejected }) : null].filter(Boolean).join(" · ") || undefined}
           onClick={() => choosePay("notpaid")}
           selected={onList && pay === "notpaid"}
         />
@@ -132,35 +168,39 @@ export function ResidentsBoard({
       <Card>
         <FilterBar
           local
-          searchPlaceholder="Search name…"
+          searchPlaceholder={t("Search name…")}
           filters={[
-            { name: "pay", label: "Payment", options: PAY_FILTERS.map((s) => ({ value: s.value, label: s.label })) },
-            { name: "room", label: "Room", options: rooms.map((r) => ({ value: r, label: r })) },
-            { name: "school", label: "School", options: schools.map((s) => ({ value: s, label: s })) },
-            { name: "grade", label: "Grade", options: grades.map((g) => ({ value: g, label: g })) },
-            { name: "show", label: "List", options: [{ value: "moved", label: "Moved out" }] },
+            { name: "pay", label: t("Payment"), options: PAY_FILTERS.map((s) => ({ value: s.value, label: t(s.label) })) },
+            { name: "room", label: t("Room"), options: rooms.map((r) => ({ value: r, label: r })) },
+            { name: "school", label: t("School"), options: schools.map((s) => ({ value: s, label: s })) },
+            { name: "degree", label: t("Degree"), options: degrees.map((d) => ({ value: d, label: d })) },
+            { name: "major", label: t("Major"), options: majors.map((m) => ({ value: m, label: m })) },
+            { name: "grade", label: t("Grade"), options: grades.map((g) => ({ value: g, label: g })) },
+            { name: "show", label: t("List"), options: [{ value: "moved", label: t("Moved out") }] },
           ]}
         >
           {monthSelect}
         </FilterBar>
 
         {visible.length === 0 ? (
-          <EmptyState title="No residents found" description="Try another filter, or add residents." />
+          <EmptyState title={t("No residents found")} description={t("Try another filter, or add residents.")} />
         ) : (
           <SortableTable
             columns={[
-              { label: "Room", sortable: true, cellClassName: "font-semibold text-slate-900" },
-              { label: "Name", sortable: true },
-              { label: "Degree / Major / Grade", sortable: true },
-              { label: "School", sortable: true },
-              { label: periodLabel, sortable: true },
-              { label: "Actions", className: "text-right" },
+              { label: t("Room"), sortable: true, width: "5.5rem", cellClassName: "font-semibold text-slate-900" },
+              { label: t("Name"), sortable: true },
+              { label: t("Degree / Major / Grade"), sortable: true },
+              { label: t("School"), sortable: true, width: "7rem" },
+              { label: t("Created date"), sortable: true, width: "8.5rem" },
+              { label: `${periodLabel} · ${t("Paid / Remaining")}`, sortable: true, width: "10rem", className: "text-right", cellClassName: "text-right tabular-nums" },
+              // Three 2rem icon buttons + 2 gaps + cell padding = 8.5rem.
+              { label: t("Actions"), width: "8.5rem", noClip: true, className: "text-right" },
             ]}
             rows={visible.map((r) => {
               const st = r.state ? STATES[r.state] : null;
               return {
                 key: r.id,
-                values: [r.room, r.full_name, r.major ?? [r.degree, r.grade].filter(Boolean).join(" "), r.institution, r.is_active && r.state ? STATE_ORDER[r.state] : 9],
+                values: [r.room, r.full_name, r.major ?? [r.degree, r.grade].filter(Boolean).join(" "), r.institution, r.created_at, r.is_active ? r.remaining : -1],
                 cells: [
                   r.room,
                   <>
@@ -172,34 +212,53 @@ export function ResidentsBoard({
                     <div className="text-xs text-slate-500">{[r.degree, r.grade].filter(Boolean).join(" · ")}</div>
                   </>,
                   r.institution ?? "—",
-                  r.is_active && st ? (
-                    <div>
-                      <Badge tone={st.tone}>{st.label}</Badge>
+                  t.date(formatDate(r.created_at)),
+                  r.is_active ? (
+                    <div key="m">
+                      {st && <Badge tone={st.tone}>{t(st.label)}</Badge>}
+                      <div className="mt-0.5 font-medium text-emerald-700 dark:text-emerald-400">{formatUsd(r.paid)}</div>
+                      {r.remaining > 0 && <div className="text-xs font-medium text-red-600">{t("{amount} due", { amount: formatUsd(r.remaining) })}</div>}
                       {r.submittedAt && (
-                        <div className="mt-0.5 text-xs text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {r.submittedAt}
-                          {r.sentAsRoom && ` · sent as room ${r.sentAsRoom}`}
+                          {r.sentAsRoom && ` · ${t("sent as room {room}", { room: r.sentAsRoom })}`}
                         </div>
                       )}
                     </div>
                   ) : (
-                    <Badge>Moved out</Badge>
+                    <Badge>{t("Moved out")}</Badge>
                   ),
                   <div key="a" className="flex justify-end gap-1">
-                    <ResidentFormButton resident={r} rooms={rooms} schools={schools} grades={grades} degrees={degrees} />
+                    <ResidentFormButton resident={r} options={formOptions} />
                     <ConfirmAction
                       action={setResidentActive.bind(null, r.id, !r.is_active)}
-                      title={r.is_active ? `Mark ${r.full_name} as moved out?` : `Move ${r.full_name} back in?`}
+                      title={t(r.is_active ? "Mark {name} as moved out?" : "Move {name} back in?", { name: r.full_name })}
                       description={
-                        r.is_active
-                          ? "They will no longer be counted as unpaid. Past payments are kept."
-                          : "They will be counted in the monthly paid / not paid list again."
+                        t(
+                          r.is_active
+                            ? "They will no longer be counted as unpaid. Past payments are kept."
+                            : "They will be counted in the monthly paid / not paid list again.",
+                        )
                       }
-                      confirmLabel={r.is_active ? "Moved out" : "Move back in"}
+                      confirmLabel={t(r.is_active ? "Moved out" : "Move back in")}
                       confirmVariant={r.is_active ? "danger" : "primary"}
                       variant="ghost"
+                      size="icon"
+                      label={t(r.is_active ? "Moved out" : "Move in")}
                     >
-                      {r.is_active ? "Moved out" : "Move in"}
+                      {r.is_active ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+                    </ConfirmAction>
+                    <ConfirmAction
+                      action={deleteResident.bind(null, r.id)}
+                      title={t("Delete {name}?", { name: r.full_name })}
+                      description={t("They are removed from the residents list. Past payments are kept. This cannot be undone.")}
+                      confirmLabel={t("Delete")}
+                      confirmVariant="danger"
+                      variant="ghost-danger"
+                      size="icon"
+                      label={t("Delete")}
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </ConfirmAction>
                   </div>,
                 ],

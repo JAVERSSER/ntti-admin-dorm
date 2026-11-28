@@ -1,24 +1,35 @@
-import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonHeader, SkeletonPage, SkeletonPager, SkeletonStats } from "@/components/ui/skeleton";
+import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonPager, SkeletonStats } from "@/components/ui/skeleton";
 
-// Paid / Not paid boxes, then the card with filters and the screenshot grid.
+// Same layout as the Payments page: header with a small Refresh button, the 4 money boxes
+// (Total due, Collected, Remaining, Spent), the Approved / Pending / Rejected boxes, then the card with
+// filters and the 24-screenshot grid.
 export default function Loading() {
   return (
     <SkeletonPage>
-      <SkeletonHeader />
-      <SkeletonStats count={2} />
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex h-7 items-center sm:h-8"><Bone className="h-6 w-32 rounded-md sm:h-7" /></div>
+          <div className="mt-1 flex h-5 items-center"><Bone className="h-4 w-96 max-w-[80vw] bg-slate-200/60" /></div>
+        </div>
+        <div className="h-8 w-24 rounded-lg border border-slate-300 bg-surface" />
+      </div>
+      <SkeletonStats count={4} cols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" className="mb-3" />
+      <SkeletonStats count={3} cols="grid-cols-1 sm:grid-cols-3" />
       <SkeletonCard>
         <SkeletonFilterBar selects={2} />
         <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          {Array.from({ length: 24 }).map((_, i) => (
+            <div key={i} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm">
               <div className="relative aspect-[3/4] w-full bg-slate-100">
                 <div className="absolute left-2 top-2 h-5 w-16 rounded-full bg-slate-200" />
               </div>
-              <div className="space-y-1.5 p-3">
-                <Bone className="h-4 w-3/4" />
-                <Bone className="h-3 w-1/2 bg-slate-100" />
-                <Bone className="h-3 w-2/3 bg-slate-100" />
-                <Bone className="mt-2 h-3 w-1/2 bg-blue-100" />
+              {/* Same lines as SubmissionCard: name, room · grade, school, "For month", submitted time. */}
+              <div className="space-y-0.5 p-3">
+                <div className="flex h-6 items-center"><Bone className="h-4 w-3/4" /></div>
+                <div className="flex h-4 items-center"><Bone className="h-3 w-1/2 bg-slate-100" /></div>
+                <div className="flex h-4 items-center"><Bone className="h-3 w-2/3 bg-slate-100" /></div>
+                <div className="flex h-5 items-end"><Bone className="mb-0.5 h-3 w-1/2 bg-blue-100" /></div>
+                <div className="flex h-5 items-end"><Bone className="mb-0.5 h-2.5 w-2/3 bg-slate-100" /></div>
               </div>
             </div>
           ))}

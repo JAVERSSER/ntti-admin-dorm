@@ -43,7 +43,7 @@ export function StatCard({
         <div className={cn("rounded-lg p-2", accents[accent])}>{icon}</div>
       </div>
   );
-  const box = "block rounded-xl border bg-white p-4 shadow-sm";
+  const box = "block rounded-xl border bg-surface p-4 shadow-sm";
   const interactive = cn(
     box,
     "relative w-full text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",

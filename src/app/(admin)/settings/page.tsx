@@ -1,19 +1,23 @@
+import { Fragment } from "react";
+import { Trash2, UserCheck, UserX } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, monthOptions } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { StatusBadge, Badge } from "@/components/ui/badge";
 import { ErrorNotice } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { EditAdminButton, MonthlyFeeForm, NewAdminButton } from "./forms";
+import { EditAdminButton, ExportReportForm, MonthlyFeeForm, NewAdminButton } from "./forms";
 import { deleteAdmin, setAdminActive } from "./actions";
 import type { Admin, AppSettings } from "@/lib/types";
+import { getT } from "@/i18n/server";
 
 
 export default async function SettingsPage() {
   const supabase = await createClient();
+  const t = await getT();
   const [me, { data: settings, error }, { data: admins }] = await Promise.all([
     requireAdmin(),
     supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
@@ -25,19 +29,19 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Monthly fee and administrator access." />
+      <PageHeader title={t("Settings")} description={t("Monthly fee and administrator access.")} />
       {error && <ErrorNotice message={error.message} />}
 
       <Card>
         <CardHeader
-          title="Payment"
-          description="Residents pay with a one-time ABA PayWay KHQR for this amount. Payments are confirmed automatically and show as approved."
+          title={t("Payment")}
+          description={t("Residents pay with a one-time ABA PayWay KHQR for this amount. Payments are confirmed automatically and show as approved.")}
         />
         <CardBody className="flex flex-col gap-6 sm:flex-row sm:items-start">
           <div className="flex w-full shrink-0 flex-col items-center justify-center rounded-lg bg-slate-50 p-6 sm:w-56">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Current fee</p>
-            <p className="mt-1 text-3xl font-bold text-slate-900">{monthlyFee ? `$${monthlyFee.toFixed(2)}` : "Not set"}</p>
-            {!monthlyFee && <p className="mt-2 text-center text-xs text-amber-700">Residents cannot pay until a fee is set.</p>}
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("Current fee")}</p>
+            <p className="mt-1 text-3xl font-bold text-slate-900">{monthlyFee ? `$${monthlyFee.toFixed(2)}` : t("Not set")}</p>
+            {!monthlyFee && <p className="mt-2 text-center text-xs text-amber-700 dark:text-amber-400">{t("Residents cannot pay until a fee is set.")}</p>}
           </div>
           <div className="w-full sm:max-w-sm">
             <MonthlyFeeForm fee={monthlyFee} />
@@ -47,30 +51,39 @@ export default async function SettingsPage() {
 
       <Card className="mt-6">
         <CardHeader
-          title="Administrators"
-          description={isSuper ? "Only administrators can sign in." : "Only super administrators can manage this list."}
+          title={t("Export report")}
+          description={t("Pick a month or all months, then download one Excel file, one sheet per section: Summary (collected, spent and balance by month), Payments, Expenses, Residents, Rooms, Degrees, Majors, Grades, Schools and Settings.")}
+          actions={<ExportReportForm months={monthOptions(24)} />}
+        />
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          title={t("Administrators")}
+          description={t(isSuper ? "Only administrators can sign in." : "Only super administrators can manage this list.")}
           actions={isSuper && <NewAdminButton />}
         />
         <SortableTable
           columns={[
-            { label: "Username", sortable: true, cellClassName: "font-medium text-slate-900" },
-            { label: "Email", sortable: true },
-            { label: "Password" },
-            { label: "Role", sortable: true },
-            { label: "Status", sortable: true },
-            { label: "Since", sortable: true },
-            ...(isSuper ? [{ label: "Actions", className: "text-right" }] : []),
+            { label: t("Username"), sortable: true, cellClassName: "font-medium text-slate-900" },
+            { label: t("Email"), sortable: true },
+            { label: t("Password"), width: "7.5rem" },
+            { label: t("Role"), sortable: true, width: "9rem" },
+            { label: t("Status"), sortable: true, width: "7rem" },
+            { label: t("Since"), sortable: true, width: "10.5rem" },
+            // Three 2rem icon buttons + 2 gaps + cell padding = 8.5rem.
+            ...(isSuper ? [{ label: t("Actions"), width: "8.5rem", noClip: true, className: "text-right" }] : []),
           ]}
           rows={((admins ?? []) as Admin[]).map((a) => ({
             key: a.id,
             values: [a.username, a.email, null, a.role === "super_admin" ? 0 : 1, a.is_active, a.created_at],
             cells: [
-              <>{a.username ?? "—"}{a.id === me.id && <span className="ml-2 text-xs text-slate-400">(you)</span>}</>,
+              <Fragment key="u">{a.username ?? "—"}{a.id === me.id && <span className="ml-2 text-xs text-slate-400">{t("(you)")}</span>}</Fragment>,
               a.email,
-              <span key="p" className="font-mono tracking-widest text-slate-400" title="Passwords are stored encrypted and cannot be shown. Use Edit to set a new one.">••••••••</span>,
-              a.role === "super_admin" ? <Badge key="r" tone="purple">Super admin</Badge> : <Badge key="r" tone="blue">Admin</Badge>,
+              <span key="p" className="font-mono tracking-widest text-slate-400" title={t("Passwords are stored encrypted and cannot be shown. Use Edit to set a new one.")}>••••••••</span>,
+              a.role === "super_admin" ? <Badge key="r" tone="purple">{t("Super admin")}</Badge> : <Badge key="r" tone="blue">{t("Admin")}</Badge>,
               <StatusBadge key="s" status={a.is_active ? "active" : "inactive"} />,
-              formatDateTime(a.created_at),
+              t.date(formatDateTime(a.created_at)),
               ...(isSuper
                 ? [
                     <div key="a" className="flex items-center justify-end gap-1">
@@ -78,24 +91,28 @@ export default async function SettingsPage() {
                       {a.id !== me.id && (
                         <ConfirmAction
                           action={setAdminActive.bind(null, a.id, !a.is_active)}
-                          title={a.is_active ? `Deactivate ${a.username}?` : `Activate ${a.username}?`}
-                          confirmLabel={a.is_active ? "Deactivate" : "Activate"}
+                          title={t(a.is_active ? "Deactivate {name}?" : "Activate {name}?", { name: a.username })}
+                          confirmLabel={t(a.is_active ? "Deactivate" : "Activate")}
                           confirmVariant={a.is_active ? "danger" : "primary"}
                           variant="ghost"
+                          size="icon"
+                          label={t(a.is_active ? "Deactivate" : "Activate")}
                         >
-                          {a.is_active ? "Deactivate" : "Activate"}
+                          {a.is_active ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
                         </ConfirmAction>
                       )}
                       {a.id !== me.id && (
                         <ConfirmAction
                           action={deleteAdmin.bind(null, a.id)}
-                          title={`Remove ${a.username}?`}
-                          description="This permanently deletes their account and sign-in. Payments they reviewed stay, but no longer show who reviewed them. To block sign-in temporarily, use Deactivate instead."
-                          confirmLabel="Remove"
+                          title={t("Remove {name}?", { name: a.username })}
+                          description={t("This permanently deletes their account and sign-in. Payments they reviewed stay, but no longer show who reviewed them. To block sign-in temporarily, use Deactivate instead.")}
+                          confirmLabel={t("Remove")}
                           confirmVariant="danger"
-                          variant="ghost"
+                          variant="ghost-danger"
+                          size="icon"
+                          label={t("Remove")}
                         >
-                          <span className="text-red-600">Remove</span>
+                          <Trash2 className="h-4 w-4" />
                         </ConfirmAction>
                       )}
                     </div>,

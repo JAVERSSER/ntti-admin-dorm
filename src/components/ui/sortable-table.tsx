@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cn } from "./cn";
+import { useT } from "@/i18n/client";
+import { MIN_WIDTH, tableMinWidth } from "./table-width";
 
 export type SortValue = string | number | boolean | null | undefined;
 
@@ -14,6 +16,10 @@ export type SortColumn = {
   className?: string;
   /** Classes for the cells only. */
   cellClassName?: string;
+  /** With `fit`: starting width (CSS, e.g. "8rem"); columns without one share the rest. */
+  width?: string;
+  /** With `fit`: never cut this column's cells (e.g. Actions buttons). */
+  noClip?: boolean;
 };
 
 export type SortRow = {
@@ -23,9 +29,6 @@ export type SortRow = {
   /** One value per column, used for sorting; ignored for columns that are not sortable. */
   values: SortValue[];
 };
-
-/** Narrowest a column can be dragged, in pixels. */
-const MIN_WIDTH = 56;
 
 // "A2" before "A10"; Khmer and Latin names sort the way people expect.
 const collator = new Intl.Collator(["km", "en"], { numeric: true, sensitivity: "base" });
@@ -38,13 +41,27 @@ function compare(a: SortValue, b: SortValue): number {
 }
 
 /**
+ * Shows the cell's full text as a tooltip, but only when part of it is cut off with "…".
+ * `fallback` is the tooltip otherwise (e.g. "Sort" on a sortable header).
+ */
+function fullTextTooltip(e: ReactMouseEvent<HTMLElement>, fallback = "") {
+  const cell = e.currentTarget;
+  const cut = [cell, ...cell.querySelectorAll<HTMLElement>("*")].some((el) => el.scrollWidth > el.clientWidth + 1);
+  const text = cut ? cell.innerText.trim() : fallback;
+  if (cell.title !== text) cell.title = text;
+}
+
+/**
  * A table whose column headers sort the rows when clicked (ascending, descending,
  * then back to the original order) and whose columns can be resized by dragging the
  * edge of a header. The table always stays the width of its box: widening a column
  * takes the space from the column to its right. Double-click an edge to reset the widths.
  * Widths are not saved: reloading the page shows the default widths again.
+ * By default (`fit`) the columns always fit the box: text too long for its column ends
+ * in "…" and the full text shows on hover. Give button columns a `width` and `noClip`.
  */
-export function SortableTable({ columns, rows }: { columns: SortColumn[]; rows: SortRow[] }) {
+export function SortableTable({ columns, rows, fit = true }: { columns: SortColumn[]; rows: SortRow[]; fit?: boolean }) {
+  const t = useT();
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   /** Column widths in percent after the user drags an edge; null = automatic widths. */
   const [widths, setWidths] = useState<number[] | null>(null);
@@ -108,19 +125,26 @@ export function SortableTable({ columns, rows }: { columns: SortColumn[]; rows: 
   }
 
   const fixed = widths !== null;
+  const fitted = fit || fixed;
 
   return (
     <div className="overflow-x-auto">
       <table
         ref={tableRef}
-        className={cn("divide-y divide-slate-200 text-sm", fixed ? "w-full table-fixed" : "min-w-full")}
+        className={cn("divide-y divide-slate-200 text-sm", fitted ? "w-full table-fixed" : "min-w-full")}
         // On small screens the table may still scroll rather than squeeze columns below their minimum.
-        style={fixed ? { minWidth: columns.length * MIN_WIDTH } : undefined}
+        style={fitted ? { minWidth: fit ? tableMinWidth(columns.map((c) => c.width)) : columns.length * MIN_WIDTH } : undefined}
       >
-        {fixed && (
+        {fixed ? (
           <colgroup>
             {widths.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}
           </colgroup>
+        ) : (
+          fit && (
+            <colgroup>
+              {columns.map((c, i) => <col key={i} style={c.width ? { width: c.width } : undefined} />)}
+            </colgroup>
+          )
         )}
         <thead className="bg-slate-50">
           <tr>
@@ -135,7 +159,6 @@ export function SortableTable({ columns, rows }: { columns: SortColumn[]; rows: 
                     "inline-flex max-w-full items-center gap-1 uppercase tracking-wide hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-500",
                     active && "text-slate-900",
                   )}
-                  title="Sort"
                 >
                   <span className="truncate">{c.label}</span>
                   <Icon className={cn("h-3.5 w-3.5 shrink-0", !active && "opacity-40")} aria-hidden />
@@ -151,9 +174,10 @@ export function SortableTable({ columns, rows }: { columns: SortColumn[]; rows: 
                   }}
                   scope="col"
                   aria-sort={c.sortable ? (active ? (sort.dir === 1 ? "ascending" : "descending") : "none") : undefined}
+                  onMouseEnter={(e) => fullTextTooltip(e, c.sortable ? t("Sort") : "")}
                   className={cn(
                     "relative px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap",
-                    fixed && "overflow-hidden",
+                    fitted && "overflow-hidden",
                     c.className,
                   )}
                 >
@@ -162,7 +186,7 @@ export function SortableTable({ columns, rows }: { columns: SortColumn[]; rows: 
                     <span
                       role="separator"
                       aria-orientation="vertical"
-                      title="Drag to resize · double-click to reset"
+                      title={t("Drag to resize · double-click to reset")}
                       onPointerDown={(e) => startResize(i, e)}
                       onDoubleClick={resetWidths}
                       className="group absolute inset-y-0 right-0 z-10 flex w-2 cursor-col-resize touch-none justify-center"
@@ -175,22 +199,27 @@ export function SortableTable({ columns, rows }: { columns: SortColumn[]; rows: 
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-slate-100 bg-surface">
           {sorted.map((r) => (
             <tr key={r.key} className="hover:bg-slate-50/70">
-              {r.cells.map((cell, i) => (
-                <td
-                  key={i}
-                  className={cn(
-                    "px-4 py-3 text-slate-700 whitespace-nowrap",
-                    fixed && "overflow-hidden text-ellipsis",
-                    columns[i]?.className,
-                    columns[i]?.cellClassName,
-                  )}
-                >
-                  {cell}
-                </td>
-              ))}
+              {r.cells.map((cell, i) => {
+                const clip = fitted && !columns[i]?.noClip;
+                return (
+                  <td
+                    key={i}
+                    onMouseEnter={clip ? fullTextTooltip : undefined}
+                    className={cn(
+                      "px-4 py-3 text-slate-700 whitespace-nowrap",
+                      // Each line inside the cell gets its own "…" too.
+                      clip && "overflow-hidden text-ellipsis [&_div]:truncate",
+                      columns[i]?.className,
+                      columns[i]?.cellClassName,
+                    )}
+                  >
+                    {cell}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

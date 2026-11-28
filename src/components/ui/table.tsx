@@ -12,7 +12,7 @@ export function THead({ children }: { children: ReactNode }) {
   return <thead className="bg-slate-50">{children}</thead>;
 }
 export function TBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-slate-100 bg-white">{children}</tbody>;
+  return <tbody className="divide-y divide-slate-100 bg-surface">{children}</tbody>;
 }
 export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (

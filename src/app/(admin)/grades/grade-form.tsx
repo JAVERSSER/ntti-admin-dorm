@@ -8,8 +8,10 @@ import { Modal } from "@/components/ui/modal";
 import { useAction } from "@/components/ui/use-action";
 import { saveGrade } from "./actions";
 import type { Grade } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 export function GradeFormButton({ grade }: { grade?: Grade }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { run, pending, fieldErrors, setFieldErrors } = useAction(saveGrade, { onSuccess: () => setOpen(false) });
   const formId = grade ? `grade-${grade.id}` : "grade-new";
@@ -18,11 +20,11 @@ export function GradeFormButton({ grade }: { grade?: Grade }) {
     <>
       {grade ? (
         <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          <Pencil className="h-3.5 w-3.5" /> Edit
+          <Pencil className="h-3.5 w-3.5" /> {t("Edit")}
         </Button>
       ) : (
         <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" /> Add grade
+          <Plus className="h-4 w-4" /> {t("Add grade")}
         </Button>
       )}
       <Modal
@@ -31,12 +33,12 @@ export function GradeFormButton({ grade }: { grade?: Grade }) {
           setOpen(false);
           setFieldErrors({});
         }}
-        title={grade ? `Edit grade ${grade.name}` : "Add grade"}
+        title={grade ? t("Edit grade {name}", { name: grade.name }) : t("Add grade")}
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" form={formId} loading={pending}>Save</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{t("Cancel")}</Button>
+            <Button type="submit" form={formId} loading={pending}>{t("Save")}</Button>
           </>
         }
       >
@@ -48,11 +50,8 @@ export function GradeFormButton({ grade }: { grade?: Grade }) {
             run(grade?.id ?? null, new FormData(e.currentTarget));
           }}
         >
-          <Field label="Grade name" htmlFor={`${formId}-name`} required error={fieldErrors.name} hint="e.g. C3">
+          <Field label={t("Grade name")} htmlFor={`${formId}-name`} required error={fieldErrors.name} hint={t("e.g. C3")}>
             <Input id={`${formId}-name`} name="name" defaultValue={grade?.name} maxLength={40} required autoFocus />
-          </Field>
-          <Field label="Order" htmlFor={`${formId}-order`} error={fieldErrors.sort_order} hint="Smaller numbers show first">
-            <Input id={`${formId}-order`} name="sort_order" type="number" min={0} max={10000} defaultValue={grade?.sort_order ?? 100} />
           </Field>
         </form>
       </Modal>

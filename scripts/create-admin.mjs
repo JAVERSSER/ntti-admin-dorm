@@ -11,6 +11,10 @@ if (!email || !fullName || !password) {
   console.error('Usage: node --env-file=.env.local scripts/create-admin.mjs <email> "<full name>" <password>');
   process.exit(1);
 }
+if (password.length < 12) {
+  console.error("The password must be at least 12 characters.");
+  process.exit(1);
+}
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) {

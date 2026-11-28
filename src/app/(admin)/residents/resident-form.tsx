@@ -3,38 +3,46 @@
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Textarea, WrapInput } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { SelectOrType, type Choice } from "@/components/ui/select-or-type";
 import { useAction } from "@/components/ui/use-action";
 import { saveResident } from "./actions";
 import type { DormResident } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
-export function ResidentFormButton({
-  resident,
-  rooms,
-  schools,
-  grades,
-  degrees,
-}: {
-  resident?: DormResident;
+/** Lists offered on the form, from the Rooms, Degrees, Majors, Grades and Schools pages (active entries only). */
+export interface ResidentFormOptions {
   rooms: string[];
-  schools: string[];
-  grades: string[];
   degrees: string[];
-}) {
+  majors: string[];
+  grades: string[];
+  schools: Choice[];
+}
+
+export function ResidentFormButton({ resident, options }: { resident?: DormResident; options: ResidentFormOptions }) {
+  const { rooms, degrees, majors, grades, schools } = options;
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { run, pending, fieldErrors, setFieldErrors } = useAction(saveResident, { onSuccess: () => setOpen(false) });
   const formId = resident ? `resident-${resident.id}` : "resident-new";
+  const pickHint = t("Pick one, or choose “Type another…”");
 
   return (
     <>
       {resident ? (
-        <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          <Pencil className="h-3.5 w-3.5" /> Edit
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => setOpen(true)}
+          aria-label={t("Edit {name}", { name: resident.full_name })}
+          title={t("Edit")}
+        >
+          <Pencil className="h-4 w-4" />
         </Button>
       ) : (
         <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" /> Add resident
+          <Plus className="h-4 w-4" /> {t("Add resident")}
         </Button>
       )}
       <Modal
@@ -43,11 +51,11 @@ export function ResidentFormButton({
           setOpen(false);
           setFieldErrors({});
         }}
-        title={resident ? `Edit ${resident.full_name}` : "Add resident"}
+        title={resident ? t("Edit {name}", { name: resident.full_name }) : t("Add resident")}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" form={formId} loading={pending}>Save</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{t("Cancel")}</Button>
+            <Button type="submit" form={formId} loading={pending}>{t("Save")}</Button>
           </>
         }
       >
@@ -59,29 +67,25 @@ export function ResidentFormButton({
             run(resident?.id ?? null, new FormData(e.currentTarget));
           }}
         >
-          <datalist id={`${formId}-rooms`}>{rooms.map((r) => <option key={r} value={r} />)}</datalist>
-          <datalist id={`${formId}-schools`}>{schools.map((r) => <option key={r} value={r} />)}</datalist>
-          <datalist id={`${formId}-grades`}>{grades.map((r) => <option key={r} value={r} />)}</datalist>
-          <datalist id={`${formId}-degrees`}>{degrees.map((r) => <option key={r} value={r} />)}</datalist>
-          <Field label="Full name" htmlFor={`${formId}-name`} required error={fieldErrors.full_name} hint="Same spelling the student types on the payment form">
-            <Input id={`${formId}-name`} name="full_name" defaultValue={resident?.full_name} maxLength={120} required autoFocus />
+          <Field label={t("Full name")} htmlFor={`${formId}-name`} required error={fieldErrors.full_name} hint={t("Same spelling the student types on the payment form")}>
+            <WrapInput id={`${formId}-name`} name="full_name" defaultValue={resident?.full_name} maxLength={120} required autoFocus />
           </Field>
-          <Field label="Room" htmlFor={`${formId}-room`} required error={fieldErrors.room}>
-            <Input id={`${formId}-room`} name="room" list={`${formId}-rooms`} defaultValue={resident?.room} maxLength={40} required />
+          <Field label={t("Room")} htmlFor={`${formId}-room`} required error={fieldErrors.room} hint={pickHint}>
+            <SelectOrType id={`${formId}-room`} name="room" options={rooms} defaultValue={resident?.room ?? ""} maxLength={40} placeholder={t("— Choose a room —")} typePlaceholder={t("Type a room")} invalid={!!fieldErrors.room} required />
           </Field>
-          <Field label="Degree" htmlFor={`${formId}-degree`} error={fieldErrors.degree} hint="Bachelor's, Associate, C1, C2, C3…">
-            <Input id={`${formId}-degree`} name="degree" list={`${formId}-degrees`} defaultValue={resident?.degree ?? ""} maxLength={80} />
+          <Field label={t("Degree")} htmlFor={`${formId}-degree`} error={fieldErrors.degree} hint={pickHint}>
+            <SelectOrType id={`${formId}-degree`} name="degree" options={degrees} defaultValue={resident?.degree ?? ""} maxLength={80} typePlaceholder={t("Type a degree")} invalid={!!fieldErrors.degree} />
           </Field>
-          <Field label="Major" htmlFor={`${formId}-major`} error={fieldErrors.major}>
-            <Input id={`${formId}-major`} name="major" placeholder="e.g. Information Technology" defaultValue={resident?.major ?? ""} maxLength={160} />
+          <Field label={t("Major")} htmlFor={`${formId}-major`} error={fieldErrors.major} hint={pickHint}>
+            <SelectOrType id={`${formId}-major`} name="major" options={majors} defaultValue={resident?.major ?? ""} maxLength={160} typePlaceholder={t("e.g. Information Technology")} invalid={!!fieldErrors.major} />
           </Field>
-          <Field label="Grade" htmlFor={`${formId}-grade`} error={fieldErrors.grade} hint="Year 1–5, C1, C2…">
-            <Input id={`${formId}-grade`} name="grade" list={`${formId}-grades`} defaultValue={resident?.grade ?? ""} maxLength={40} />
+          <Field label={t("Grade")} htmlFor={`${formId}-grade`} error={fieldErrors.grade} hint={pickHint}>
+            <SelectOrType id={`${formId}-grade`} name="grade" options={grades} defaultValue={resident?.grade ?? ""} maxLength={40} typePlaceholder={t("Type a grade")} invalid={!!fieldErrors.grade} />
           </Field>
-          <Field label="School" htmlFor={`${formId}-school`} error={fieldErrors.institution}>
-            <Input id={`${formId}-school`} name="institution" list={`${formId}-schools`} defaultValue={resident?.institution ?? ""} maxLength={160} />
+          <Field label={t("School")} htmlFor={`${formId}-school`} error={fieldErrors.institution} hint={pickHint}>
+            <SelectOrType id={`${formId}-school`} name="institution" options={schools} defaultValue={resident?.institution ?? ""} maxLength={160} typePlaceholder={t("Type a school")} invalid={!!fieldErrors.institution} />
           </Field>
-          <Field label="Note" htmlFor={`${formId}-note`} error={fieldErrors.note}>
+          <Field label={t("Note")} htmlFor={`${formId}-note`} error={fieldErrors.note}>
             <Textarea id={`${formId}-note`} name="note" defaultValue={resident?.note ?? ""} maxLength={500} rows={2} />
           </Field>
         </form>

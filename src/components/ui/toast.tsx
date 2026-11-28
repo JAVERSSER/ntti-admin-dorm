@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "./cn";
+import { useT } from "@/i18n/client";
 
 type ToastKind = "success" | "error" | "info";
 interface ToastItem { id: number; kind: ToastKind; message: string }
@@ -10,6 +11,7 @@ interface ToastItem { id: number; kind: ToastKind; message: string }
 const ToastContext = createContext<{ push: (kind: ToastKind, message: string) => void } | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const tr = useT();
   const [items, setItems] = useState<ToastItem[]>([]);
 
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((t) => t.id !== id)), []);
@@ -32,7 +34,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
             className={cn(
-              "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border bg-white px-4 py-3 text-sm shadow-lg",
+              "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border bg-surface px-4 py-3 text-sm shadow-lg",
               t.kind === "success" && "border-emerald-200",
               t.kind === "error" && "border-red-200",
               t.kind === "info" && "border-slate-200",
@@ -42,7 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.kind === "error" && <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />}
             {t.kind === "info" && <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />}
             <p className="flex-1 text-slate-700">{t.message}</p>
-            <button onClick={() => dismiss(t.id)} className="text-slate-400 hover:text-slate-600" aria-label="Dismiss">
+            <button onClick={() => dismiss(t.id)} className="text-slate-400 hover:text-slate-600" aria-label={tr("Dismiss")}>
               <X className="h-4 w-4" />
             </button>
           </div>

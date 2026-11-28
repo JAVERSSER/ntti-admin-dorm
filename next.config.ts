@@ -6,7 +6,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    // Payment QR uploads go through a Server Action (max 5 MB + form overhead).
+    // Residents CSV import goes through a Server Action (file + form overhead).
     serverActions: { bodySizeLimit: "6mb" },
     // Keep pages in the browser for 5 minutes, so switching between them never reloads.
     // Saving anything (approve, edit, delete…) clears this right away; the Refresh button does too.

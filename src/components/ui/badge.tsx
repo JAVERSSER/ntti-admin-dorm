@@ -1,15 +1,18 @@
+"use client";
+
 import { cn } from "./cn";
+import { useT } from "@/i18n/client";
 
 type Tone = "green" | "red" | "yellow" | "gray" | "blue" | "orange" | "purple";
 
 const tones: Record<Tone, string> = {
-  green: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  red: "bg-red-50 text-red-700 ring-red-600/20",
+  green: "bg-emerald-50 text-emerald-700 dark:text-emerald-400 ring-emerald-600/20",
+  red: "bg-red-50 text-red-700 dark:text-red-400 ring-red-600/20",
   yellow: "bg-amber-50 text-amber-800 ring-amber-600/20",
   gray: "bg-slate-100 text-slate-600 ring-slate-500/20",
-  blue: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  orange: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  purple: "bg-violet-50 text-violet-700 ring-violet-600/20",
+  blue: "bg-blue-50 text-blue-700 dark:text-blue-400 ring-blue-600/20",
+  orange: "bg-orange-50 text-orange-700 dark:text-orange-400 ring-orange-600/20",
+  purple: "bg-violet-50 text-violet-700 dark:text-violet-400 ring-violet-600/20",
 };
 
 export function Badge({ tone = "gray", children, className }: { tone?: Tone; children: React.ReactNode; className?: string }) {
@@ -29,6 +32,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
 };
 
 export function StatusBadge({ status }: { status: string }) {
+  const t = useT();
   const s = STATUS[status] ?? { tone: "gray" as Tone, label: status };
-  return <Badge tone={s.tone}>{s.label}</Badge>;
+  return <Badge tone={s.tone}>{t(s.label)}</Badge>;
 }

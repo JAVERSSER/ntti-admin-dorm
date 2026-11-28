@@ -6,7 +6,7 @@ export default function Loading() {
     <SkeletonPage>
       <SkeletonHeader />
       <SkeletonCard>
-        <SkeletonTable cols={["w-20", "w-40", "w-16", "w-24"]} />
+        <SkeletonTable columns={[{ bone: "w-20" }, { bone: "w-3/4" }, { kind: "badge" }, { bone: "w-24" }, { width: "12rem", right: true, buttons: ["w-16", "w-14"] }]} />
       </SkeletonCard>
     </SkeletonPage>
   );

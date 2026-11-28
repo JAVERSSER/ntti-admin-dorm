@@ -4,10 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "./toast";
 import type { ActionResult } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 /**
  * Run a server action from a client component: pending state, toast feedback,
  * field errors, and a router refresh on success.
+ * Fixed English messages from the server are translated here; messages with names or
+ * numbers in them are translated by the action itself (getT).
  */
 export function useAction<A extends unknown[], T>(
   action: (...args: A) => Promise<ActionResult<T>>,
@@ -17,6 +20,7 @@ export function useAction<A extends unknown[], T>(
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
   const toast = useToast();
   const router = useRouter();
+  const t = useT();
 
   function run(...args: A) {
     startTransition(async () => {
@@ -24,15 +28,15 @@ export function useAction<A extends unknown[], T>(
         const res = await action(...args);
         if (res.ok) {
           setFieldErrors({});
-          if (!opts?.silent && res.message) toast.success(res.message);
+          if (!opts?.silent && res.message) toast.success(t(res.message));
           if (opts?.refresh !== false) router.refresh();
           opts?.onSuccess?.(res.data);
         } else {
           setFieldErrors(res.fieldErrors ?? {});
-          toast.error(res.error);
+          toast.error(t(res.error));
         }
       } catch {
-        toast.error("Network or server error. Please try again.");
+        toast.error(t("Network or server error. Please try again."));
       }
     });
   }

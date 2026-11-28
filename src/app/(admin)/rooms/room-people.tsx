@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { useT } from "@/i18n/client";
 
 export interface RoomPerson {
   id: string;
@@ -17,19 +18,20 @@ export interface RoomPerson {
 }
 
 export function RoomPeopleButton({ room, people }: { room: string; people: RoomPerson[] }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   return (
     <>
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)} disabled={people.length === 0}>
         <Users className="h-3.5 w-3.5" />
-        {people.length === 0 ? "Empty" : `${people.length} ${people.length === 1 ? "person" : "people"}`}
+        {people.length === 0 ? t("Empty") : t(people.length === 1 ? "{n} person" : "{n} people", { n: people.length })}
       </Button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={`Room ${room}`}
-        description={`${people.length} living here`}
+        title={t("Room {room}", { room })}
+        description={t("{n} living here", { n: people.length })}
         size="lg"
         footer={
           <>
@@ -37,9 +39,9 @@ export function RoomPeopleButton({ room, people }: { room: string; people: RoomP
               href={`/residents?room=${encodeURIComponent(room)}`}
               className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
             >
-              Open in Residents
+              {t("Open in Residents")}
             </Link>
-            <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{t("Close")}</Button>
           </>
         }
       >

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { assertAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, runAction } from "@/lib/actions";
+import { z } from "zod";
 import { reviewSchema } from "@/lib/validation";
 import type { ActionResult, SubmissionStatus } from "@/lib/types";
 
@@ -18,6 +19,17 @@ export async function reviewSubmission(id: string, status: SubmissionStatus, not
     const admin = await assertAdmin();
     const input = reviewSchema.parse({ id, status, admin_note: note });
     const supabase = await createClient();
+
+    // ABA PayWay confirmed these with the bank: they are not reviewed by hand.
+    const { data: row, error: readError } = await supabase
+      .from("payment_submissions")
+      .select("payway_tran_id")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (readError) return { ok: false, error: dbErrorMessage(readError) };
+    if (!row) return { ok: false, error: "Payment not found." };
+    if (row.payway_tran_id) return { ok: false, error: "Payments confirmed by ABA PayWay cannot be changed." };
+
     const pending = input.status === "pending";
     const { error } = await supabase
       .from("payment_submissions")
@@ -30,6 +42,60 @@ export async function reviewSubmission(id: string, status: SubmissionStatus, not
       .eq("id", input.id);
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/payments");
+    revalidatePath("/residents");
     return { ok: true, message: MESSAGES[input.status] };
+  });
+}
+
+const deleteSchema = z.object({
+  id: z.uuid(),
+  reason: z.string().trim().min(5, "Give a reason of at least 5 characters.").max(500),
+});
+
+/**
+ * Permanently delete a REJECTED payment and its screenshot (test uploads, spam, duplicates).
+ * The reason is saved in admin_note first, so the copy the audit trigger keeps says why.
+ * The database also only allows deleting rejected payments (payment_submissions_delete policy).
+ */
+export async function deleteRejectedPayment(id: string, reason?: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await assertAdmin();
+    const input = deleteSchema.parse({ id, reason: reason ?? "" });
+    const supabase = await createClient();
+
+    const { data: row, error: readError } = await supabase
+      .from("payment_submissions")
+      .select("id, status, slip_path")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (readError) return { ok: false, error: dbErrorMessage(readError) };
+    if (!row) return { ok: false, error: "Payment not found." };
+    if (row.status !== "rejected") return { ok: false, error: "Only rejected payments can be deleted." };
+
+    const noted = await supabase
+      .from("payment_submissions")
+      .update({ admin_note: `Deleted: ${input.reason}`, reviewed_by: admin.id, reviewed_at: new Date().toISOString() })
+      .eq("id", input.id)
+      .eq("status", "rejected");
+    if (noted.error) return { ok: false, error: dbErrorMessage(noted.error) };
+
+    const { data: deleted, error } = await supabase
+      .from("payment_submissions")
+      .delete()
+      .eq("id", input.id)
+      .eq("status", "rejected")
+      .select("id");
+    if (error) return { ok: false, error: dbErrorMessage(error) };
+    if (!deleted?.length) return { ok: false, error: "Only rejected payments can be deleted." };
+
+    // The record is gone; a screenshot left behind is only wasted space, so don't fail the action for it.
+    if (row.slip_path) {
+      const removed = await supabase.storage.from("payment-slips").remove([row.slip_path as string]);
+      if (removed.error) console.error("[payments] screenshot not removed", row.slip_path, removed.error.message);
+    }
+
+    revalidatePath("/payments");
+    revalidatePath("/residents");
+    return { ok: true, message: "Payment deleted." };
   });
 }

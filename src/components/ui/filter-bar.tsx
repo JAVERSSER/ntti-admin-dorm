@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { Input, Select } from "./field";
 import { cn } from "./cn";
+import { useT } from "@/i18n/client";
 
 export interface FilterDef {
   name: string;
@@ -28,6 +29,7 @@ export function FilterBar({
   local?: boolean;
   children?: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -95,7 +97,7 @@ export function FilterBar({
       onChange={(e) => update({ [f.name]: e.target.value })}
       className={cn("w-full min-w-0 truncate", params.get(f.name) && "border-blue-300 bg-blue-50/60 font-medium text-blue-800")}
     >
-      <option value="">{f.label}: All</option>
+      <option value="">{t("{label}: All", { label: f.label })}</option>
       {f.options.map((o) => (
         <option key={o.value} value={o.value}>{o.label}</option>
       ))}
@@ -117,7 +119,7 @@ export function FilterBar({
               onChange={(e) => setQ(e.target.value)}
               placeholder={searchPlaceholder}
               className="pl-9"
-              aria-label="Search"
+              aria-label={t("Search")}
             />
           </div>
         ) : (
@@ -134,7 +136,7 @@ export function FilterBar({
               !active && "invisible",
             )}
           >
-            <X className="h-3.5 w-3.5" /> Clear
+            <X className="h-3.5 w-3.5" /> {t("Clear")}
           </button>
         </div>
       </div>
@@ -150,11 +152,11 @@ export function FilterBar({
               aria-expanded={showMore}
               className={cn(
                 "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition",
-                showMore || moreActive ? "border-blue-300 bg-blue-50/60 text-blue-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
+                showMore || moreActive ? "border-blue-300 bg-blue-50/60 text-blue-800" : "border-slate-300 bg-surface text-slate-700 hover:bg-slate-50",
               )}
             >
               <SlidersHorizontal className="h-4 w-4" />
-              More filters
+              {t("More filters")}
               {moreActive > 0 && <span className="rounded-full bg-blue-600 px-1.5 text-xs text-white">{moreActive}</span>}
             </button>
           )}

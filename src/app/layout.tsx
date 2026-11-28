@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
+import { THEME_SCRIPT } from "@/i18n/core";
+import { I18nProvider } from "@/i18n/client";
+import { getLang, getTheme } from "@/i18n/server";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -22,11 +25,18 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const [lang, theme] = await Promise.all([getLang(), getTheme()]);
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${khmer.variable} h-full antialiased`}>
+    // The theme script adds class="dark" before the page is drawn, so React must not complain about it.
+    <html lang={lang} data-theme={theme} className={`${geistSans.variable} ${geistMono.variable} ${khmer.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-slate-50 text-slate-900">
-        <ToastProvider>{children}</ToastProvider>
+        <I18nProvider lang={lang} theme={theme}>
+          <ToastProvider>{children}</ToastProvider>
+        </I18nProvider>
       </body>
     </html>
   );

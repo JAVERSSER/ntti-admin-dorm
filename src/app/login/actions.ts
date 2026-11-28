@@ -66,8 +66,23 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
     return { error: "This account does not have administrator access." };
   }
 
-  const next = parsed.data.next;
-  redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/payments");
+  redirect(safeNext(parsed.data.next));
+}
+
+/**
+ * Where to go after signing in: only a path on this site. Rejects "//evil.com",
+ * "/\evil.com" (browsers read "\" as "/") and anything that resolves to another origin.
+ */
+function safeNext(next: string | undefined): string {
+  const fallback = "/payments";
+  if (!next || !next.startsWith("/") || /[\\\s\u0000-\u001f]/.test(next) || next.startsWith("//")) return fallback;
+  try {
+    const url = new URL(next, "https://admin.invalid");
+    if (url.origin !== "https://admin.invalid" || url.pathname === "/login") return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 /**

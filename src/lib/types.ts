@@ -36,6 +36,22 @@ export interface Room {
   created_at: string;
 }
 
+export interface Degree {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Major {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface Grade {
   id: string;
   name: string;
@@ -81,5 +97,21 @@ export interface DormResident {
   institution: string | null;
   note: string | null;
   is_active: boolean;
+  created_at: string;
+}
+
+export type ExpenseCategory = "security" | "cleaning" | "utilities" | "repair" | "equipment" | "other";
+
+export interface DormExpense {
+  id: string;
+  category: ExpenseCategory;
+  title: string;
+  amount: number | string;
+  /** First day of the month this expense belongs to (YYYY-MM-01). */
+  for_month: string;
+  /** Day the money was spent (YYYY-MM-DD). */
+  spent_on: string;
+  note: string | null;
+  created_by: string | null;
   created_at: string;
 }
