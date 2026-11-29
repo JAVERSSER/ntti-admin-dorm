@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CheckCircle2, Coins, LogIn, LogOut, Trash2, UserX, Users } from "lucide-react";
+import { CheckCircle2, Clock, Coins, LogIn, LogOut, Trash2, UserX, Users } from "lucide-react";
 import { formatDate, formatNumber } from "@/lib/format";
 import { nameKey, type PayState } from "@/lib/match";
 import { formatUsd } from "@/lib/money";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/components/ui/cn";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -142,7 +143,7 @@ export function ResidentsBoard({
   const onList = !showMoved;
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label={t("Residents")} value={formatNumber(active.length)} icon={<Users className="h-5 w-5" />} accent="blue" hint={periodLabel} onClick={() => choosePay("")} selected={onList && !pay} />
         <StatCard
           label={t("Total due")}
@@ -185,6 +186,14 @@ export function ResidentsBoard({
         {visible.length === 0 ? (
           <EmptyState title={t("No residents found")} description={t("Try another filter, or add residents.")} />
         ) : (
+          <>
+          {/* Phones: one card per resident, like the payment cards. */}
+          <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 md:hidden">
+            {visible.map((r) => (
+              <ResidentCard key={r.id} r={r} periodLabel={periodLabel} formOptions={formOptions} />
+            ))}
+          </div>
+          <div className="hidden md:block">
           <SortableTable
             columns={[
               { label: t("Room"), sortable: true, width: "5.5rem", cellClassName: "font-semibold text-slate-900" },
@@ -228,45 +237,110 @@ export function ResidentsBoard({
                   ) : (
                     <Badge>{t("Moved out")}</Badge>
                   ),
-                  <div key="a" className="flex justify-end gap-1">
-                    <ResidentFormButton resident={r} options={formOptions} />
-                    <ConfirmAction
-                      action={setResidentActive.bind(null, r.id, !r.is_active)}
-                      title={t(r.is_active ? "Mark {name} as moved out?" : "Move {name} back in?", { name: r.full_name })}
-                      description={
-                        t(
-                          r.is_active
-                            ? "They will no longer be counted as unpaid. Past payments are kept."
-                            : "They will be counted in the monthly paid / not paid list again.",
-                        )
-                      }
-                      confirmLabel={t(r.is_active ? "Moved out" : "Move back in")}
-                      confirmVariant={r.is_active ? "danger" : "primary"}
-                      variant="ghost"
-                      size="icon"
-                      label={t(r.is_active ? "Moved out" : "Move in")}
-                    >
-                      {r.is_active ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
-                    </ConfirmAction>
-                    <ConfirmAction
-                      action={deleteResident.bind(null, r.id)}
-                      title={t("Delete {name}?", { name: r.full_name })}
-                      description={t("They are removed from the residents list. Past payments are kept. This cannot be undone.")}
-                      confirmLabel={t("Delete")}
-                      confirmVariant="danger"
-                      variant="ghost-danger"
-                      size="icon"
-                      label={t("Delete")}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </ConfirmAction>
-                  </div>,
+                  <ResidentActions key="a" r={r} formOptions={formOptions} />,
                 ],
               };
             })}
           />
+          </div>
+          </>
         )}
       </Card>
     </>
+  );
+}
+
+/** Edit / move out / delete buttons, shared by the table and the phone cards. */
+function ResidentActions({ r, formOptions }: { r: ResidentRow; formOptions: ResidentFormOptions }) {
+  const t = useT();
+  return (
+      <div className="flex justify-end gap-1">
+        <ResidentFormButton resident={r} options={formOptions} />
+        <ConfirmAction
+          action={setResidentActive.bind(null, r.id, !r.is_active)}
+          title={t(r.is_active ? "Mark {name} as moved out?" : "Move {name} back in?", { name: r.full_name })}
+          description={
+            t(
+              r.is_active
+                ? "They will no longer be counted as unpaid. Past payments are kept."
+                : "They will be counted in the monthly paid / not paid list again.",
+            )
+          }
+          confirmLabel={t(r.is_active ? "Moved out" : "Move back in")}
+          confirmVariant={r.is_active ? "danger" : "primary"}
+          variant="ghost"
+          size="icon"
+          label={t(r.is_active ? "Moved out" : "Move in")}
+        >
+          {r.is_active ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+        </ConfirmAction>
+        <ConfirmAction
+          action={deleteResident.bind(null, r.id)}
+          title={t("Delete {name}?", { name: r.full_name })}
+          description={t("They are removed from the residents list. Past payments are kept. This cannot be undone.")}
+          confirmLabel={t("Delete")}
+          confirmVariant="danger"
+          variant="ghost-danger"
+          size="icon"
+          label={t("Delete")}
+        >
+          <Trash2 className="h-4 w-4" />
+        </ConfirmAction>
+      </div>
+  );
+}
+
+const CARD_TONE: Record<PayState | "moved", string> = {
+  paid: "border-t-emerald-500",
+  pending: "border-t-amber-400",
+  rejected: "border-t-red-500",
+  unpaid: "border-t-red-500",
+  moved: "border-t-slate-300",
+};
+
+/** One resident on a phone: payment state on top, like a payment card, then who they are. */
+function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodLabel: string; formOptions: ResidentFormOptions }) {
+  const t = useT();
+  const st = r.state ? STATES[r.state] : null;
+  const paid = r.state === "paid";
+  const waiting = r.state === "pending";
+  return (
+    <div className={cn("flex flex-col overflow-hidden rounded-xl border border-t-4 border-slate-200 bg-surface shadow-sm", CARD_TONE[r.is_active ? (r.state ?? "unpaid") : "moved"])}>
+      <div className="flex items-start justify-between gap-3 p-4 pb-3">
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-slate-900">{r.full_name}</p>
+          <p className="truncate text-xs text-slate-600">
+            {t("Room {room}", { room: r.room })}
+            {r.grade && ` · ${r.grade}`}
+          </p>
+          {r.institution && <p className="truncate text-xs text-slate-500">{r.institution}</p>}
+          {(r.major || r.degree) && <p className="truncate text-xs text-slate-500">{[r.degree, r.major].filter(Boolean).join(" · ")}</p>}
+        </div>
+        {r.is_active ? st && <Badge tone={st.tone} className="shrink-0">{t(st.label)}</Badge> : <Badge className="shrink-0">{t("Moved out")}</Badge>}
+      </div>
+
+      {r.is_active && (
+        <div className={cn("mx-4 flex items-center justify-between gap-3 rounded-lg px-3 py-2.5", paid ? "bg-emerald-50 text-emerald-800 dark:text-emerald-300" : waiting ? "bg-amber-50 text-amber-800 dark:text-amber-300" : "bg-red-50 text-red-700 dark:text-red-400")}>
+          <div className="flex min-w-0 items-center gap-2">
+            {paid ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : waiting ? <Clock className="h-5 w-5 shrink-0" /> : <UserX className="h-5 w-5 shrink-0" />}
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium">{periodLabel}</p>
+              {r.submittedAt && <p className="truncate text-[11px] opacity-80">{r.submittedAt}{r.sentAsRoom && ` · ${t("sent as room {room}", { room: r.sentAsRoom })}`}</p>}
+            </div>
+          </div>
+          <div className="shrink-0 text-right tabular-nums">
+            <p className="text-lg font-bold leading-tight">{formatUsd(r.paid)}</p>
+            {r.remaining > 0 && <p className="text-xs font-medium">{t("{amount} due", { amount: formatUsd(r.remaining) })}</p>}
+          </div>
+        </div>
+      )}
+
+      {r.note && <p className="mx-4 mt-2 text-xs text-slate-500">{r.note}</p>}
+
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
+        <span className="text-[11px] text-slate-400">{t.date(formatDate(r.created_at))}</span>
+        <ResidentActions r={r} formOptions={formOptions} />
+      </div>
+    </div>
   );
 }

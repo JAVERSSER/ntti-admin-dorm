@@ -4,6 +4,7 @@ import { currentMonth, formatDateTime, keptMonths, monthRange } from "@/lib/form
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Card } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/empty-state";
 import { MonthSelect } from "../payments/month-select";
@@ -91,6 +92,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
         description={t("Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.", { period: periodLabel })}
         actions={
           <div className="flex flex-wrap gap-2">
+            <RefreshButton />
             <UploadButton />
             <ResidentFormButton options={formOptions} />
           </div>
