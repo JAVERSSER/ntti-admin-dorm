@@ -660,6 +660,8 @@ export const km: Record<string, string> = {
   "{month} already has its own dates. Saving replaces them.": "ខែ {month} មានកាលបរិច្ឆេទផ្ទាល់ខ្លួនរួចហើយ។ ការរក្សាទុកនឹងជំនួសវា។",
   "Pay from {opens} to {closes}": "បង់ពី {opens} ដល់ {closes}",
   "Coming months": "ខែខាងមុខ",
+  "Add month": "បន្ថែមខែ",
+  "You can plan up to {count} months ahead.": "អ្នកអាចរៀបចំទុកជាមុនបានរហូតដល់ {count} ខែ។",
   "What residents will see for each month.": "អ្វីដែលអ្នកស្នាក់នៅនឹងឃើញសម្រាប់ខែនីមួយៗ។",
   "Own dates": "កាលបរិច្ឆេទផ្ទាល់",
   "Schedule needs checking": "កាលវិភាគត្រូវពិនិត្យ",

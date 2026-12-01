@@ -182,6 +182,9 @@ export function scheduleWarnings(windows: PaymentPeriod[]): ScheduleWarning[] {
 /** How many months Settings → Payment schedule lists (Coming months, and the default schedule's month choices). */
 export const COMING_MONTHS = 6;
 
+/** The most months Coming months can list after "Add month" (dates can be saved up to 24 months ahead). */
+export const MAX_COMING_MONTHS = 24;
+
 /** The months listed under Coming months: the payment month residents are in now and the ones after it. */
 export function comingMonths(payMonth: string): string[] {
   return Array.from({ length: COMING_MONTHS }, (_, i) => shiftMonth(payMonth, i));

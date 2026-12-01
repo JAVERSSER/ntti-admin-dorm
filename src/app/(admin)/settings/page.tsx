@@ -10,7 +10,7 @@ import { StatusBadge, Badge } from "@/components/ui/badge";
 import { ErrorNotice } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { ClosedMessageForm, DefaultScheduleForm, EditAdminButton, ExportReportForm, MonthlyFeeForm, NewAdminButton, ComingMonths, ScheduleHistory, type HistoryEntry } from "./forms";
-import { COMING_MONTHS, currentPayMonth, monthName, openMonths, parseDefault, parsePeriods, scheduleWarnings, shiftMonth, upcomingWindows } from "@/lib/payment-periods";
+import { currentPayMonth, monthName, openMonths, parseDefault, parsePeriods, scheduleWarnings, shiftMonth, upcomingWindows } from "@/lib/payment-periods";
 import { deleteAdmin, setAdminActive } from "./actions";
 import type { Admin, AppSettings } from "@/lib/types";
 import { getT } from "@/i18n/server";
@@ -106,7 +106,7 @@ export default async function SettingsPage() {
                 {t("Schedule changes are saved, but their history is not kept yet. Run the migration 20261201500000_payment_schedule_history.sql in Supabase to keep it.")}
               </p>
             )}
-            <ComingMonths windows={upcomingWindows(payMonth, COMING_MONTHS, periods, def)} warnings={warnings} today={today} items={scheduleItems} def={def} />
+            <ComingMonths key={payMonth} payMonth={payMonth} today={today} items={scheduleItems} def={def} />
             <ClosedMessageForm
               key={(settings as AppSettings | null)?.payment_closed_message ?? ""}
               saved={(settings as AppSettings | null)?.payment_closed_message?.trim() || null}

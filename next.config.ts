@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The admin home is Overview: "/" goes straight there (before the proxy or any page runs).
+  async redirects() {
+    return [{ source: "/", destination: "/overview", permanent: false }];
+  },
   async headers() {
     return [
       {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, History, CalendarClock, ChevronLeft, ChevronRight, FileSpreadsheet, Pencil, RotateCcw, Trash2, UserPlus, Wand2 } from "lucide-react";
+import { AlertTriangle, History, CalendarClock, Plus, ChevronLeft, ChevronRight, FileSpreadsheet, Pencil, RotateCcw, Trash2, UserPlus, Wand2 } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +11,8 @@ import { clearPaymentPeriod, resetPaymentPeriods, createAdmin, savePaymentClosed
 import { Badge } from "@/components/ui/badge";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
+  COMING_MONTHS,
+  MAX_COMING_MONTHS,
   DEFAULT_CLOSED_MESSAGE,
   defaultPeriod,
   lastDayOf,
@@ -530,19 +532,20 @@ function ScheduleDialog({
 
 /**
  * The next months as residents will see them, each with Edit and Delete side by side.
+ * Six months at first (more if a later month has its own dates); "Add month" lists one
+ * more each time, so dates can be set further ahead.
  * Edit gives the month its own dates (or changes them); Delete removes its own dates so
  * it follows the default again (they stay in the history). A month that follows the
  * default has nothing to delete, so its Delete is greyed out.
  */
 export function ComingMonths({
-  windows,
-  warnings,
+  payMonth,
   today,
   items,
   def,
 }: {
-  windows: (PaymentPeriod & { custom: boolean })[];
-  warnings: ScheduleWarning[];
+  /** The payment month residents are in now: the first month listed. */
+  payMonth: string;
   today: string;
   /** All months with their own dates. */
   items: ScheduleItem[];
@@ -550,6 +553,17 @@ export function ComingMonths({
 }) {
   const t = useT();
   const [editing, setEditing] = useState<(PaymentPeriod & { custom: boolean }) | null>(null);
+  // Enough months to reach the last one with its own dates, so none is hidden after a reload.
+  const [count, setCount] = useState(() => {
+    const months = items.map((p) => p.month).filter((m) => m >= payMonth);
+    const last = months.length ? months.reduce((a, b) => (a > b ? a : b)) : payMonth;
+    const [y1, m1] = payMonth.split("-").map(Number);
+    const [y2, m2] = last.split("-").map(Number);
+    return Math.min(MAX_COMING_MONTHS, Math.max(COMING_MONTHS, (y2 - y1) * 12 + (m2 - m1) + 1));
+  });
+  const windows = upcomingWindows(payMonth, count, items, def);
+  // From the month before the first one listed, so a gap or overlap with it shows too.
+  const warnings = scheduleWarnings(upcomingWindows(shiftMonth(payMonth, -1), count + 1, items, def));
   const ownMonths = windows.filter((w) => w.custom).map((w) => w.month);
   return (
     <div className="space-y-3">
@@ -622,6 +636,15 @@ export function ComingMonths({
           );
         })}
       </ul>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => setCount((c) => Math.min(MAX_COMING_MONTHS, c + 1))}
+        disabled={count >= MAX_COMING_MONTHS}
+        title={count >= MAX_COMING_MONTHS ? t("You can plan up to {count} months ahead.", { count: MAX_COMING_MONTHS }) : undefined}
+      >
+        <Plus className="h-4 w-4" /> {t("Add month")}
+      </Button>
       {editing && (
         <ScheduleDialog
           key={editing.month}
