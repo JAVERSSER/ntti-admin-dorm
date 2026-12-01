@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * Sends the admin to the login page as soon as their 2-hour login is over, even if
+ * Sends the admin to the login page as soon as their 8-hour login is over, even if
  * the tab is left open and idle. Reloading lets the proxy end the session and redirect.
  * Also checked when the tab is shown again, since timers pause while a laptop sleeps.
  */

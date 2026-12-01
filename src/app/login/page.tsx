@@ -6,7 +6,7 @@ import { PrefsControls } from "@/i18n/prefs";
 
 const ERRORS: Record<string, string> = {
   unauthorized: "Your session has expired or you do not have administrator access.",
-  expired: "You were signed out automatically after 2 hours. Please sign in again.",
+  expired: "You were signed out automatically after 8 hours. Please sign in again.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {

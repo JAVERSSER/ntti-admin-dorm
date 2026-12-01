@@ -1,5 +1,5 @@
 /** An admin is signed out this long after signing in, whatever they are doing. */
-export const SESSION_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+export const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
 /** Supabase's login cookies: sb-<ref>-auth-token, and its chunks (.0, .1 …). */
 export function isAuthCookie(name: string): boolean {

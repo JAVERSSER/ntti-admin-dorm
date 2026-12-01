@@ -38,7 +38,7 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
-  // A valid login still ends 2 hours after the admin signed in.
+  // A valid login still ends 8 hours after the admin signed in.
   const expiresAt = sessionExpiresAt(claims);
   const expired = Boolean(claims?.sub) && expiresAt !== null && Date.now() >= expiresAt;
   const isAuthenticated = Boolean(claims?.sub) && !expired;

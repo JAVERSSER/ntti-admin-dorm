@@ -22,7 +22,7 @@ export function AppShell({
   children: ReactNode;
   admin: { name: string; email: string; role: string };
   dormitoryName: string;
-  /** When the 2-hour login ends (ms), or null if unknown. */
+  /** When the 8-hour login ends (ms), or null if unknown. */
   sessionExpiresAt: number | null;
 }) {
   const pathname = usePathname();

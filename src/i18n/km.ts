@@ -44,7 +44,7 @@ export const km: Record<string, string> = {
   "Enter your username or email": "សូមបញ្ចូលឈ្មោះអ្នកប្រើ ឬអ៊ីមែល",
   "Enter your password": "សូមបញ្ចូលពាក្យសម្ងាត់",
   "Your session has expired or you do not have administrator access.": "សម័យប្រើប្រាស់របស់អ្នកបានផុតកំណត់ ឬអ្នកមិនមានសិទ្ធិជាអ្នកគ្រប់គ្រង។",
-  "You were signed out automatically after 2 hours. Please sign in again.": "អ្នកត្រូវបានចាកចេញដោយស្វ័យប្រវត្តិ បន្ទាប់ពី ២ ម៉ោង។ សូមចូលម្តងទៀត។",
+  "You were signed out automatically after 8 hours. Please sign in again.": "អ្នកត្រូវបានចាកចេញដោយស្វ័យប្រវត្តិ បន្ទាប់ពី ៨ ម៉ោង។ សូមចូលម្តងទៀត។",
 
   // Errors and empty pages
   "Something went wrong": "មានបញ្ហាកើតឡើង",
