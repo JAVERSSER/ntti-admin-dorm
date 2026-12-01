@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
-import { THEME_SCRIPT } from "@/i18n/core";
+import { THEME_COLORS, THEME_SCRIPT } from "@/i18n/core";
 import { I18nProvider } from "@/i18n/client";
 import { getLang, getTheme } from "@/i18n/server";
 import "./globals.css";
@@ -18,12 +18,15 @@ export const metadata: Metadata = {
   icons: { icon: "/logo.png" },
 };
 
-// Same phone setup as the user app: fit the screen width, browser bar in the app colour.
-export const viewport: Viewport = {
-  themeColor: "#2563eb",
-  width: "device-width",
-  initialScale: 1,
-};
+// Same phone setup as the user app: fit the screen width, browser bar in the header colour.
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    // Browser bar in the same colour as the header, light or dark (the theme toggle updates it too).
+    themeColor: THEME_COLORS[await getTheme()],
+    width: "device-width",
+    initialScale: 1,
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [lang, theme] = await Promise.all([getLang(), getTheme()]);

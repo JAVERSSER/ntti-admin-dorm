@@ -1,8 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { sanitizeSearch } from "@/lib/format";
 import { SectionBar } from "../setup/section-bar";
 import { Card } from "@/components/ui/card";
-import { FilterBar } from "@/components/ui/filter-bar";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState, ErrorNotice } from "@/components/ui/empty-state";
@@ -13,16 +11,10 @@ import type { Institution } from "@/lib/types";
 import { getT } from "@/i18n/server";
 
 
-export async function InstitutionsSection({ sp }: { sp: Record<string, string | string[] | undefined> }) {
-  const q = sanitizeSearch(typeof sp.q === "string" ? sp.q : "");
-  const status = typeof sp.status === "string" ? sp.status : "";
-
+export async function InstitutionsSection() {
   const supabase = await createClient();
   const t = await getT();
-  let query = supabase.from("institutions").select("*").order("code");
-  if (q) query = query.or(`code.ilike.%${q}%,name.ilike.%${q}%`);
-  if (status === "active") query = query.eq("is_active", true);
-  if (status === "inactive") query = query.eq("is_active", false);
+  const query = supabase.from("institutions").select("*").order("code");
 
   const [{ data, error }, residentsRes] = await Promise.all([
     query,
@@ -48,12 +40,8 @@ export async function InstitutionsSection({ sp }: { sp: Record<string, string | 
       />
       {error && <ErrorNotice message={error.message} />}
       <Card>
-        <FilterBar
-          searchPlaceholder={t("Search code or name…")}
-          filters={[{ name: "status", label: t("Status"), options: [{ value: "active", label: t("Active") }, { value: "inactive", label: t("Inactive") }] }]}
-        />
         {rows.length === 0 ? (
-          <EmptyState title={t("No schools found")} description={t("Add a school or adjust your search.")} />
+          <EmptyState title={t("No schools found")} description={t("Add a school to get started.")} />
         ) : (
           <SortableTable
             columns={[

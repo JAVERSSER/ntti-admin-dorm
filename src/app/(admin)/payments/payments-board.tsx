@@ -47,6 +47,8 @@ export type BoardRow = PaymentSubmission & {
   reviewedAtLabel: string | null;
   /** Money this payment brought in (USD); 0 unless approved. */
   paid: number;
+  /** Signed link to the receipt image (approved payments, when USER_APP_URL is set). */
+  receiptUrl: string | null;
 };
 
 /**

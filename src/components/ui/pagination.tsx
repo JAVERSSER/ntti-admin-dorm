@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useT } from "@/i18n/client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "./cn";
+import { PAGE_SIZE } from "./page-size";
 
-export const PAGE_SIZE = 20;
+export { PAGE_SIZE };
 
 export function parsePage(value: string | string[] | undefined): number {
   const n = Number(Array.isArray(value) ? value[0] : value);

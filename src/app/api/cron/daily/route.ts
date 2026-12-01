@@ -5,7 +5,9 @@ import { cleanupOldPayments } from "@/lib/cleanup";
 /**
  * Daily job (Vercel Cron, cron-job.org, GitHub Actions…). It:
  *   1. keeps the Supabase free project active, so it is never paused, and
- *   2. deletes payments and screenshots older than the 3 kept months.
+ *   2. runs the cleanup in lib/cleanup.ts: deletes payments (and any screenshots)
+ *      older than PAYMENT_RETENTION_MONTHS (60 months), and settled payment QRs
+ *      older than a week.
  * Call with header  Authorization: Bearer <CRON_SECRET>.
  */
 export async function GET(request: NextRequest) {

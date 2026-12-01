@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs"
+    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
+    "test-qrs:seed": "node --env-file=.env.local scripts/seed-unconfirmed-qrs.mjs",
+    "test-qrs:verify": "node --env-file=.env.local scripts/verify-unconfirmed-qrs.mjs",
+    "test-qrs:clear": "node --env-file=.env.local scripts/clear-unconfirmed-qrs.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -1,7 +1,9 @@
 import { after } from "next/server";
 import { cleanupOldPayments } from "@/lib/cleanup";
 import { createClient } from "@/lib/supabase/server";
-import { currentMonth, formatDateTime, formatMonth, keptMonths, monthRange, sanitizeSearch } from "@/lib/format";
+import { formatDateTime, formatMonth, monthRange, sanitizeSearch } from "@/lib/format";
+import { fetchAll } from "@/lib/fetch-all";
+import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths, pickableMonths } from "@/lib/pay-month";
 import { PageHeader } from "@/components/ui/page-header";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -15,9 +17,12 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { unconfirmedQrs } from "@/lib/unconfirmed-qrs";
+import { getCashFormOptions } from "@/lib/cash-options";
+import { RecordCashButton } from "./cash/cash-form";
+import { receiptLink } from "@/lib/receipt";
 
-/** Safety cap: 3 kept months × ~500 residents fits well under this. */
-const MAX_ROWS = 3000;
+/** Safety cap: 60 kept months × ~500 residents fits under this. */
+const MAX_ROWS = 40_000;
 
 function one(v: string | string[] | undefined): string {
   return typeof v === "string" ? v : "";
@@ -25,11 +30,13 @@ function one(v: string | string[] | undefined): string {
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   const sp = await searchParams;
-  // Only the last 3 months (this month included) are kept; older payments are deleted automatically.
+  // Payments older than PAYMENT_RETENTION_MONTHS (60) are deleted automatically.
   after(() => cleanupOldPayments().catch(() => {}));
-  const months = keptMonths();
-  const monthParam = one(sp.month) || currentMonth();
-  const month = monthParam === "all" || months.some((m) => m.value === monthParam) ? monthParam : currentMonth();
+  // The payment month from Settings → Payment schedule (1–2 Dec can still be November), and the month after it.
+  const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
+  const months = payPageMonths(payMonth, firstMonth);
+  const monthParam = one(sp.month) || payMonth;
+  const month = monthParam === "all" || isPickableMonth(monthParam, payMonth) ? monthParam : payMonth;
   const range = month === "all" ? null : monthRange(month);
   const room = one(sp.room);
   const q = sanitizeSearch(one(sp.q));
@@ -38,17 +45,23 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const t = await getT();
 
   // Every status is loaded at once; the status tabs and paging then work in the browser.
-  let list = supabase.from("payment_submissions").select("*");
-  if (room) list = list.eq("room", room);
-  // "All months" = the kept months only, even before the cleanup has run.
-  list = range ? list.eq("for_month", `${month}-01`) : list.gte("for_month", `${months.at(-1)!.value}-01`);
-  if (q) list = list.or(`student_name.ilike.%${q}%,reference.ilike.%${q}%`);
+  const oldest = `${months.at(-1)!.value}-01`;
+  const buildList = () => {
+    let list = supabase.from("payment_submissions").select("*");
+    if (room) list = list.eq("room", room);
+  // "All months" = every month offered (back to the oldest payment).
+    list = range ? list.eq("for_month", `${month}-01`) : list.gte("for_month", oldest);
+    if (q) list = list.or(`student_name.ilike.%${q}%,reference.ilike.%${q}%,receipt_no.ilike.%${q}%`);
+    return list;
+  };
 
-  const [listRes, roomsRes, fee, unconfirmed] = await Promise.all([
-    list.order("created_at", { ascending: false }).limit(MAX_ROWS),
+  const [listRes, roomsRes, fee, unconfirmed, cashOptions] = await Promise.all([
+    // In pages of 1000: Supabase returns at most 1000 rows per request.
+    fetchAll<PaymentSubmission>((from, to) => buildList().order("created_at", { ascending: false }).order("id").range(from, to), MAX_ROWS),
     supabase.from("rooms").select("name").order("name"),
     monthlyFee(supabase),
     unconfirmedQrs(),
+    getCashFormOptions(supabase),
   ]);
   const toCheck = unconfirmed.needsCheck.length;
   const data = (listRes.data ?? []) as PaymentSubmission[];
@@ -68,14 +81,17 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
     submittedAt: t.date(formatDateTime(r.created_at)),
     reviewedAtLabel: r.reviewed_at ? t.date(formatDateTime(r.reviewed_at)) : null,
     paid: paidAmount(r, fee),
+    // Approved payments have a receipt the office can download or send to the student.
+    receiptUrl: r.status === "approved" ? receiptLink(r.reference) : null,
   }));
 
-  const periodLabel = t.date(range ? range.label : `${months[1].label} – ${months[0].label}`);
+  const periodLabel = t.date(range ? range.label : `${months.at(-1)!.label} – ${months[0].label}`);
 
   return (
     <>
       <PageHeader title={t("Payments")} description={t("Payment screenshots submitted by residents · paying for {period}", { period: periodLabel })} actions={
           <>
+            <RecordCashButton options={cashOptions} />
             <Link
               href="/payments/unconfirmed"
               className={buttonClasses(toCheck ? "danger" : "secondary", "md")}
@@ -99,10 +115,10 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         toolbar={
           <FilterBar
             key="toolbar"
-            searchPlaceholder={t("Search name or reference…")}
+            searchPlaceholder={t("Search name, reference or receipt no.…")}
             filters={[{ name: "room", label: t("Room"), options: (roomsRes.data ?? []).map((r) => ({ value: r.name, label: r.name })) }]}
           >
-            <MonthSelect value={month} options={months} />
+            <MonthSelect value={month} options={months} {...pickableMonths(payMonth)} />
           </FilterBar>
         }
       />

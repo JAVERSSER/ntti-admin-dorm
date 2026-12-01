@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { currentMonth, keptMonths, todayLocal } from "@/lib/format";
+import { todayLocal } from "@/lib/format";
+import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
 import { matchPayments, nameKey, type PayState, type SubmissionLite } from "@/lib/match";
 import { monthlyFee } from "@/lib/money";
 import type { DormResident } from "@/lib/types";
@@ -45,7 +46,8 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const monthParam = sp.get("month") ?? "";
-  const month = keptMonths().some((m) => m.value === monthParam) ? monthParam : currentMonth();
+  const payMonth = await getPayMonth();
+  const month = isPickableMonth(monthParam, payMonth) ? monthParam : payMonth;
   const room = sp.get("room") ?? "";
   const school = sp.get("school") ?? "";
   const grade = sp.get("grade") ?? "";

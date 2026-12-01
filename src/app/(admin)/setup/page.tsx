@@ -34,7 +34,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
         ))}
       </nav>
       {tab === "rooms" && <RoomsSection />}
-      {tab === "schools" && <InstitutionsSection sp={sp} />}
+      {tab === "schools" && <InstitutionsSection />}
       {tab === "degrees" && <DegreesSection />}
       {tab === "majors" && <MajorsSection />}
       {tab === "grades" && <GradesSection />}

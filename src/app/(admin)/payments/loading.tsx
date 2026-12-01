@@ -1,7 +1,7 @@
 import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonPager, SkeletonStats } from "@/components/ui/skeleton";
 
-// Same layout as the Payments page: header with a small Refresh button, the Approved / Pending /
-// Rejected boxes, then the card with filters and the 24-screenshot grid.
+// Same layout as the Payments page: header with Record cash / Unconfirmed QRs / Refresh, the
+// Approved / Pending / Rejected / Collected boxes, then the card with filters and the 24-screenshot grid.
 export default function Loading() {
   return (
     <SkeletonPage>
@@ -10,9 +10,13 @@ export default function Loading() {
           <div className="flex h-7 items-center sm:h-8"><Bone className="h-6 w-32 rounded-md sm:h-7" /></div>
           <div className="mt-1 flex h-5 items-center"><Bone className="h-4 w-96 max-w-[80vw] bg-slate-200/60" /></div>
         </div>
-        <div className="h-8 w-24 rounded-lg border border-slate-300 bg-surface" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="h-10 w-32 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-36 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-24 rounded-lg border border-slate-300 bg-surface" />
+        </div>
       </div>
-      <SkeletonStats count={3} cols="grid-cols-1 sm:grid-cols-3" />
+      <SkeletonStats count={4} cols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
       <SkeletonCard>
         <SkeletonFilterBar selects={2} />
         <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">

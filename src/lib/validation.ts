@@ -70,6 +70,29 @@ export const newAdminSchema = z.object({
   password: passwordField,
 });
 
+/** Admin → Record cash payment: money a student paid by hand at the office. */
+export const cashPaymentSchema = z.object({
+  room: z.preprocess(trimmed, z.string().min(1, "Room is required").max(40)),
+  student_name: z.preprocess((v) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : v), z.string().min(2, "Name is too short").max(120)),
+  grade: z.preprocess(trimmed, z.string().min(1, "Grade is required").max(40)),
+  institution: z.preprocess(trimmed, z.string().min(1, "School is required").max(160)),
+  for_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month"),
+  amount: z.coerce.number().min(0.01, "Enter the amount received").max(100000),
+  received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
+  note: z.preprocess(emptyToNull, z.string().trim().max(300).nullable()),
+  /** How the money came: cash at the office, bank transfer to the office's account, or other. */
+  method: z.enum(["cash", "bank", "other"]).default("cash"),
+  /** Bank transaction ID or other proof (bank / other). */
+  transfer_ref: z.preprocess(emptyToNull, z.string().trim().max(80).nullable()),
+});
+
+export const MANUAL_METHODS = [
+  { value: "cash", label: "Cash" },
+  { value: "bank", label: "Bank transfer" },
+  { value: "other", label: "Other" },
+] as const;
+export type ManualMethod = (typeof MANUAL_METHODS)[number]["value"];
+
 /** Flatten a ZodError into fieldErrors for forms. */
 export function fieldErrors(error: z.ZodError): Record<string, string[]> {
   const out: Record<string, string[]> = {};

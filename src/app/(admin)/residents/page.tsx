@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { currentMonth, formatDateTime, keptMonths, monthRange } from "@/lib/format";
+import { formatDateTime, monthRange } from "@/lib/format";
+import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths, pickableMonths } from "@/lib/pay-month";
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
@@ -30,9 +31,11 @@ function one(v: string | string[] | undefined): string {
 
 export default async function ResidentsPage({ searchParams }: PageProps<"/residents">) {
   const sp = await searchParams;
-  // Payments older than the 3 kept months are deleted automatically, so only those months are offered.
-  const months = keptMonths();
-  const monthParam = months.some((m) => m.value === one(sp.month)) ? one(sp.month) : currentMonth();
+  // Every month back to the oldest payment is offered.
+  // The payment month from Settings → Payment schedule (1–2 Dec can still be November), and the month after it.
+  const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
+  const months = payPageMonths(payMonth, firstMonth);
+  const monthParam = isPickableMonth(one(sp.month), payMonth) ? one(sp.month) : payMonth;
   const range = monthRange(monthParam)!;
 
   const supabase = await createClient();
@@ -112,7 +115,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
         majors={withUsed(majors, all.map((r) => r.major))}
         formOptions={formOptions}
         // Keyed: elements built here are rendered next to other children in the board.
-        monthSelect={<MonthSelect key="month" value={monthParam} options={months} withAll={false} />}
+        monthSelect={<MonthSelect key="month" value={monthParam} options={months} withAll={false} {...pickableMonths(payMonth)} />}
         notice={
           unmatched.length > 0 && (
             <Card key="unmatched" className="mb-6 p-4">

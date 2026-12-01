@@ -49,7 +49,7 @@ export function todayLocal(now = new Date()): string {
 }
 
 /**
- * "Today" for Payment closed days. Dev only: PAYMENT_TEST_TODAY=YYYY-MM-DD pretends
+ * "Today" for the Payment schedule. Dev only: PAYMENT_TEST_TODAY=YYYY-MM-DD pretends
  * today is that date, so a past day (e.g. yesterday) can be closed for testing.
  * Server only; ignored in production.
  */
@@ -85,16 +85,12 @@ export function monthOptions(count = 24): { value: string; label: string }[] {
   });
 }
 
-/** How many months of payments (this month included) are kept before auto-deletion. */
-export const KEPT_MONTHS = 3;
-
 /**
- * Months whose payments are kept: this month and the 2 months before it (newest first).
- * Older payments and their screenshots are deleted automatically (lib/cleanup.ts).
+ * The fewest calendar months (this month included) the admin pages offer, even before
+ * there are payments. With payments, every month back to the oldest one is offered
+ * (lib/pay-month.ts); payments are kept for PAYMENT_RETENTION_MONTHS (lib/cleanup.ts).
  */
-export function keptMonths(): { value: string; label: string }[] {
-  return monthOptions(KEPT_MONTHS);
-}
+export const KEPT_MONTHS = 3;
 
 /** "2026-12-01" (a payment's for_month) → "December 2026". */
 export function formatMonth(value: string | null | undefined): string {

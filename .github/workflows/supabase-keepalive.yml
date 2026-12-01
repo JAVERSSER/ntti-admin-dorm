@@ -1,0 +1,29 @@
+# Keeps the free Supabase project from being paused (it pauses after 7 days
+# with no activity). Runs every day, independent of Vercel: it sends one tiny
+# read query straight to the database.
+#
+# Needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_URL               e.g. https://xxxx.supabase.co
+#   SUPABASE_SERVICE_ROLE_KEY  the service role key (same as in .env.local)
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # every day at 01:00 UTC (08:00 Cambodia)
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" \
+            "$SUPABASE_URL/rest/v1/payment_submissions?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY")
+          echo "Supabase responded with HTTP $status"
+          test "$status" = "200"

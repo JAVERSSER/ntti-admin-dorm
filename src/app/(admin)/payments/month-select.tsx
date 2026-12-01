@@ -2,41 +2,45 @@
 
 import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Select } from "@/components/ui/field";
-import { useT } from "@/i18n/client";
+import { MonthPicker } from "@/components/ui/month-picker";
 
-/** Month filter. Empty = current month (the default view); "all" = every month. */
+/**
+ * Month filter for a page's ?month=: a MonthPicker (year view, all 12 months).
+ * Any month from `min` to `max` (YYYY-MM) can be picked; without them, from the oldest
+ * to the newest of `options`.
+ * "all" = every month (with `withAll`).
+ */
 export function MonthSelect({
   value,
   options,
   withAll = true,
+  min,
+  max,
 }: {
   value: string;
   options: { value: string; label: string }[];
   withAll?: boolean;
+  min?: string;
+  max?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [, startTransition] = useTransition();
-  const t = useT();
+  const values = options.map((o) => o.value);
 
   return (
-    <Select
-      aria-label={t("Month")}
+    <MonthPicker
       value={value}
-      onChange={(e) => {
+      min={min ?? values.at(-1)}
+      max={max ?? values[0]}
+      withAll={withAll}
+      onChange={(v) => {
         const sp = new URLSearchParams(params.toString());
-        sp.set("month", e.target.value);
+        sp.set("month", v);
         sp.delete("page");
         startTransition(() => router.replace(`${pathname}?${sp}`, { scroll: false }));
       }}
-      className="w-full min-w-0 font-medium"
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>{t.date(o.label)}</option>
-      ))}
-      {withAll && <option value="all">{t("All months")}</option>}
-    </Select>
+    />
   );
 }

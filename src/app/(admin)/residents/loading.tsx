@@ -1,8 +1,8 @@
 import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonStats, SkeletonTable } from "@/components/ui/skeleton";
 
-// Same layout as the Residents page: header with Refresh / Upload / Add resident, the Residents /
-// Total due / Paid / Not paid boxes (one per row on phones), then filters and the residents list:
-// cards on phones, the table from md up.
+// Same layout as the Residents page: header with Export not paid / Export PDF / Upload / Add resident,
+// the Residents / Total due / Paid / Not paid boxes (one per row on phones), then the payment tabs,
+// filters (Month, Room, School, More filters) and the residents list: cards on phones, the table from md up.
 export default function Loading() {
   return (
     <SkeletonPage>
@@ -11,15 +11,25 @@ export default function Loading() {
           <Bone className="h-7 w-36 rounded-md sm:h-8" />
           <Bone className="h-4 w-80 max-w-[80vw] bg-slate-200/60" />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="h-8 w-24 rounded-lg border border-slate-300 bg-surface" />
-          <div className="h-10 w-24 rounded-lg border border-slate-200 bg-surface" />
-          <div className="h-10 w-28 rounded-lg bg-blue-200/70" />
+        <div className="flex flex-wrap justify-end gap-2">
+          <div className="h-10 w-36 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-32 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-24 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-36 rounded-lg bg-blue-200/70" />
         </div>
       </div>
       <SkeletonStats count={4} cols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
       <SkeletonCard>
-        <SkeletonFilterBar selects={7} />
+        {/* Same as the All / Paid / Pending / Not paid / Rejected / Moved out tabs. */}
+        <div className="flex gap-1 overflow-x-auto border-b border-slate-100 px-4 pt-3">
+          {["w-8", "w-9", "w-14", "w-16", "w-16", "w-20"].map((w, i) => (
+            <div key={i} className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 ${i === 0 ? "border-blue-300" : "border-transparent"}`}>
+              <div className="flex h-5 items-center"><Bone className={`h-3.5 ${w} ${i === 0 ? "bg-blue-200/70" : ""}`} /></div>
+              <div className={`h-4 w-6 rounded-full ${i === 0 ? "bg-blue-100" : "bg-slate-100"}`} />
+            </div>
+          ))}
+        </div>
+        <SkeletonFilterBar selects={4} />
 
         {/* Phones: same lines as ResidentCard. */}
         <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 md:hidden">

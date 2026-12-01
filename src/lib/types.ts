@@ -23,6 +23,12 @@ export interface AppSettings {
   payment_closed_note?: string | null;
   /** Day of the month (1–28) by which residents should have paid; null = no due day. */
   payment_due_day?: number | null;
+  /** Own dates for this/next month: [{ month: "2026-12", opens: "2026-11-25", closes: "2026-12-10", note }]. */
+  payment_periods?: unknown;
+  /** Shown to residents when a month's payment time has ended; null = built-in text. */
+  payment_closed_message?: string | null;
+  /** Payment schedule every month follows; null = built-in (1st of the month before → last day of the month). */
+  payment_default?: unknown;
   updated_at: string;
 }
 
@@ -87,6 +93,16 @@ export interface PaymentSubmission {
   reviewed_by: string | null;
   reviewed_at: string | null;
   created_at: string;
+  /** Paid after the month's last day to pay. */
+  is_late?: boolean | null;
+  /** Paid in cash at the office, recorded by an admin. */
+  is_cash?: boolean | null;
+  /** The admin who took the cash. */
+  received_by?: string | null;
+  /** Added by hand by an admin: how the money came (null for KHQR and screenshots). */
+  manual_method?: "cash" | "bank" | "other" | null;
+  /** Receipt number given by the database: C-… cash, B-… bank transfer, M-… other. */
+  receipt_no?: string | null;
 }
 
 export type ActionResult<T = undefined> =

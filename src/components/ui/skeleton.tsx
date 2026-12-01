@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { tableMinWidth } from "./table-width";
 import { cn } from "./cn";
-import { PAGE_SIZE } from "./pagination";
+import { PAGE_SIZE } from "./page-size";
 
 export function Bone({ className }: { className?: string }) {
   return <div className={cn("rounded bg-slate-200/80", className)} />;
@@ -12,7 +12,7 @@ export function Bone({ className }: { className?: string }) {
 
 export function SkeletonPage({ children }: { children: ReactNode }) {
   return (
-    <div className="animate-pulse" aria-busy="true" aria-label="Loading">
+    <div className="skeleton" aria-busy="true" aria-label="Loading">
       {children}
     </div>
   );

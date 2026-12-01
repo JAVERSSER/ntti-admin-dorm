@@ -1,6 +1,6 @@
 # DormPay — Admin
 
-Admins review the payment screenshots residents upload from the user form (`../user`).
+The dormitory office's dashboard. Residents pay from the student payment page (`../user`) with an ABA PayWay KHQR. Payments land here automatically.
 
 **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, Storage, RLS)
 
@@ -8,35 +8,25 @@ Admins review the payment screenshots residents upload from the user form (`../u
 
 | Route | Purpose |
 |---|---|
-| `/login` | Email + password (Supabase Auth). Only active rows in `admins` can enter. |
-| `/payments` | Every submission as an image card. Filter by **month** (default: this month), status, room, school, grade; search name or reference. Click a card to see the screenshot full size and **Approve / Reject** with a note. Month totals at the top. |
-| `/rooms` | Rooms shown in the form's "Room" list (add, rename, hide). |
-| `/institutions` | Schools shown in the form's "Student at" list. |
-| `/settings` | Set the **monthly fee** (each resident gets a one-time ABA PayWay KHQR for it), dormitory name, profile, password, admin users. |
+| `/login` | Email or username and password (Supabase Auth). Only active rows in `admins` can enter. |
+| `/overview` | Who has paid for the month, by room. |
+| `/payments` | Every payment, filtered by month, status, room, school and grade. Approve or reject payments waiting for review (e.g. a wrong amount). Record a **cash** payment. |
+| `/payments/unconfirmed` | QRs that expired before the page saw them paid. **Check with ABA** records any that were paid. |
+| `/late-payments` | Let a student pay after the payment time has ended. |
+| `/expenses` | Dormitory expenses, with CSV and Excel export. |
+| `/residents` | Who lives in which room (CSV import, print, unpaid list). |
+| `/setup` | The lists on the forms: rooms, schools, grades, majors, degrees. |
+| `/settings` | Monthly fee, payment schedule and closed days, dormitory name, profile, password, admin users. |
 
 ## Data (Supabase)
 
-The whole database is one file: `supabase/migrations/20261125100000_schema.sql`. Starting rows are in `supabase/seed.sql`.
+The database is built by the files in `supabase/migrations/`, run **in filename order**. Starting rows are in `supabase/seed.sql`. Every migration is safe to run again.
 
-| Table | Why it is needed |
-|---|---|
-| `admins` | Who may sign in here, and whether they are a super admin |
-| `app_settings` | One row: dormitory name and monthly fee (`payment_qr_path` is no longer used) |
-| `institutions` | The form's "Student at" list (Schools page) |
-| `rooms` | The form's "Room" list (Rooms page) |
-| `grades` | The form's "Grade" list (Grades page) |
-| `payment_submissions` | Every screenshot a resident uploads, with status (`pending` / `approved` / `rejected`), the month paid for, and who reviewed it |
-| `dorm_residents` | Roster of who lives in which room, so Residents shows who has paid this month |
-| `audit_logs` | Automatic history of admin changes (who changed what, when). Written by triggers; no page shows it |
-
-Storage buckets: `payment-slips` (**private**; admins read through 1-hour signed URLs) and `payment-qr` (public; no longer used, payments use PayWay KHQR).
-
-RLS: only active admins can read or change data. The user app writes with the service-role key from its server, so anonymous visitors cannot read anything.
+RLS: only active admins can read or change data. The student page writes with the service-role key from its server, so anonymous visitors cannot read anything.
 
 ## Setup
 
-1. In the Supabase SQL Editor, run `supabase/migrations/20261125100000_schema.sql`, then `supabase/seed.sql`.
-   (A database set up before 2026-11-25 instead needs `supabase/cleanup-old-tables.sql`, once.)
+1. In the Supabase SQL Editor, paste and run `supabase/setup.sql` (all migrations + seed in one file). Or run every file in `supabase/migrations/` in order, then `supabase/seed.sql`.
 2. In Supabase **Authentication → Providers**, keep Email on and **turn off sign-ups**.
 3. `cp .env.example .env.local` and fill it in.
 4. Create the first admin, then start the app:
@@ -46,4 +36,19 @@ RLS: only active admins can read or change data. The user app writes with the se
    npm run dev
    ```
 5. In the dashboard, add your **Rooms**, check the **Schools**, and set the **Monthly fee** in Settings.
-# ntti-admin-dorm
+
+## Going live (Vercel)
+
+Set these in Vercel → Project → Settings → Environment Variables (Production), then redeploy:
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | From Supabase → Project Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only, never `NEXT_PUBLIC_` |
+| `CRON_SECRET` | Random secret: `openssl rand -hex 32` |
+| `USER_APP_URL` | The student payment page's public https address |
+| `ADMIN_RECHECK_SECRET` | The **same** value as in the student app |
+
+## Scripts
+
+`scripts/` holds one-off tools that run with `.env.local` (`npm run create-admin`, `npm run test-qrs:seed` / `test-qrs:verify` / `test-qrs:clear`). The `test-qrs` scripts write TEST rows. Run them only against a test database, or clear them afterwards.

@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckCircle2, ChevronRight, Clock, UserX } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { currentMonth, formatNumber, keptMonths } from "@/lib/format";
+import { formatNumber, monthRange } from "@/lib/format";
+import { fetchAll } from "@/lib/fetch-all";
+import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths, pickableMonths } from "@/lib/pay-month";
+import { MonthSelect } from "../payments/month-select";
 import { matchPayments, type PayState, type SubmissionLite } from "@/lib/match";
 import { formatUsd, monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
@@ -57,20 +60,26 @@ const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100)
 
 export default async function OverviewPage({ searchParams }: PageProps<"/overview">) {
   const sp = await searchParams;
-  // Only the last 3 months are kept (older payments are deleted automatically), newest first.
-  const months = keptMonths();
-  const month = months.some((m) => m.value === one(sp.month)) ? one(sp.month) : currentMonth();
+  // Every month back to the oldest payment, newest first.
+  // The payment month from Settings → Payment schedule (1–2 Dec can still be November), and the month after it.
+  const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
+  const months = payPageMonths(payMonth, firstMonth);
+  const month = isPickableMonth(one(sp.month), payMonth) ? one(sp.month) : payMonth;
 
   const supabase = await createClient();
   const t = await getT();
 
   const [residentsRes, subsRes, fee, expensesRes] = await Promise.all([
     supabase.from("dorm_residents").select("id, room, full_name").eq("is_active", true).order("room").order("full_name").limit(2000),
-    supabase
-      .from("payment_submissions")
-      .select("id, room, student_name, status, created_at, amount, for_month")
-      .gte("for_month", `${months.at(-1)!.value}-01`)
-      .limit(5000),
+    // Every offered month and the chosen one, in pages of 1000 (Supabase returns at most 1000 rows per request).
+    fetchAll<Sub>((from, to) =>
+      supabase
+        .from("payment_submissions")
+        .select("id, room, student_name, status, created_at, amount, for_month")
+        .gte("for_month", `${[months.at(-1)!.value, month].sort()[0]}-01`)
+        .order("id")
+        .range(from, to),
+    ),
     monthlyFee(supabase),
     supabase.from("dorm_expenses").select("amount").eq("for_month", `${month}-01`).limit(5000),
   ]);
@@ -79,11 +88,11 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   const subs = (subsRes.data ?? []) as Sub[];
   const total = residents.length;
 
-  // Every kept month, for the comparison strip; the chosen one drives the rest of the page.
+  // Every offered month, for the comparison list; the chosen one drives the rest of the page.
   const perMonth = months.map((m) => ({ ...m, stats: monthStats(residents, subs, m.value, fee) }));
-  const cur = perMonth.find((m) => m.value === month)!;
-  const s = cur.stats;
-  const monthLabel = t.date(cur.label);
+  // The chosen month may be one without payments (not in the comparison list).
+  const s = perMonth.find((m) => m.value === month)?.stats ?? monthStats(residents, subs, month, fee);
+  const monthLabel = t.date(monthRange(month)!.label);
   // null when the expenses table does not exist yet (migration not run).
   const spent = expensesRes.error ? null : (expensesRes.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
 
@@ -114,23 +123,12 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
       <PageHeader title={t("Overview")} description={t("Who has paid for {period}, by room.", { period: monthLabel })} actions={<RefreshButton />} />
       {error && <ErrorNotice message={error.message} />}
 
-      {/* Month tabs: one click to switch, newest on the right like a calendar. */}
-      <div className="mb-4 inline-flex rounded-xl border border-slate-200 bg-surface p-1 shadow-sm">
-        {[...perMonth].reverse().map((m) => (
-          <Link
-            key={m.value}
-            href={`/overview?month=${m.value}`}
-            scroll={false}
-            aria-current={m.value === month ? "page" : undefined}
-            className={cn(
-              "rounded-lg px-4 py-1.5 text-sm font-medium transition-colors",
-              m.value === month ? "bg-blue-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100",
-            )}
-          >
-            {t.date(m.label)}
-            {m.value === currentMonth() && <span className={cn("ml-1.5 text-xs", m.value === month ? "text-blue-100" : "text-slate-400")}>· {t("This month")}</span>}
-          </Link>
-        ))}
+      {/* Month picker, the same as on Payments: any kept month, up to the month after the payment month. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="w-56">
+          <MonthSelect value={month} options={months} withAll={false} {...pickableMonths(payMonth)} />
+        </div>
+        {month === payMonth && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-400">{t("This month")}</span>}
       </div>
 
       {total === 0 ? (
@@ -209,7 +207,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
             </div>
           </Card>
 
-          {/* Compare the kept months. */}
+          {/* Compare every month. */}
           <Card className="p-5">
             <h2 className="text-sm font-semibold text-slate-900">{t("Last {n} months", { n: perMonth.length })}</h2>
             <ul className="mt-3 space-y-2">

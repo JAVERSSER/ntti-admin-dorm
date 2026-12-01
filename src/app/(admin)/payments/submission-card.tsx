@@ -1,8 +1,9 @@
 "use client";
 
 import { Fragment, useEffect, type ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, Check, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Banknote, Check, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Trash2, Undo2, X } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { ReceiptActions } from "./receipt-actions";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { cn } from "@/components/ui/cn";
@@ -30,11 +31,14 @@ export function SubmissionCard({ row: s, duplicate, onOpen }: { row: BoardRow; d
           <img src={s.imageUrl} alt={t("Payment screenshot from {name}", { name: s.student_name })} loading="lazy" className="h-full w-full object-cover object-top transition group-hover:scale-[1.02]" />
         ) : s.payway_tran_id ? (
           <PaywayBadge amount={amountLabel(s)} />
+        ) : s.manual_method || s.is_cash ? (
+          <CashBadge amount={amountLabel(s)} method={s.manual_method ?? "cash"} />
         ) : (
           <div className="flex h-full items-center justify-center text-slate-400"><ImageOff className="h-8 w-8" /></div>
         )}
         <span className="absolute left-2 top-2 flex flex-col items-start gap-1">
           <StatusBadge status={s.status} />
+          {s.is_late && <Badge tone="purple">{t("Late")}</Badge>}
           {duplicate && <Badge tone="orange">{t("Paid twice")}</Badge>}
         </span>
       </div>
@@ -43,6 +47,7 @@ export function SubmissionCard({ row: s, duplicate, onOpen }: { row: BoardRow; d
         <p className="truncate text-xs text-slate-600">{t("Room {room}", { room: s.room })} · {s.grade}</p>
         <p className="truncate text-xs text-slate-500">{s.institution}</p>
         <p className="truncate pt-1 text-xs font-medium text-blue-700 dark:text-blue-400">{t("For {month}", { month: s.forMonthLabel })}</p>
+        {s.receipt_no && <p className="truncate font-mono text-[11px] text-slate-600">{t("Receipt no.")} {s.receipt_no}</p>}
         <p className="pt-1 text-[11px] text-slate-400">{s.submittedAt}</p>
       </div>
     </button>
@@ -229,6 +234,10 @@ export function PaymentDetail({
             <div className="h-full w-full">
               <PaywayBadge amount={amount} />
             </div>
+          ) : s.manual_method || s.is_cash ? (
+            <div className="h-full w-full">
+              <CashBadge amount={amount} method={s.manual_method ?? "cash"} />
+            </div>
           ) : (
             <div className="flex flex-col items-center gap-2 text-slate-400">
               <ImageOff className="h-10 w-10" />
@@ -253,6 +262,7 @@ export function PaymentDetail({
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <StatusBadge status={s.status} />
+                {s.is_late && <Badge tone="purple">{t("Late")}</Badge>}
                 {duplicate && <Badge tone="orange">{t("Paid twice")}</Badge>}
               </div>
             </div>
@@ -277,9 +287,24 @@ export function PaymentDetail({
             <Detail label={t("Student at")} value={s.institution} wide />
             <Detail label={t("Submitted")} value={s.submittedAt} wrap />
             <Detail label={t("Reviewed")} value={s.reviewedAtLabel ?? "—"} wrap />
+            {s.receipt_no && <Detail label={t("Receipt no.")} value={<span className="font-mono">{s.receipt_no}</span>} />}
             {s.payway_tran_id && <Detail label={t("PayWay transaction")} value={<span className="break-all font-mono text-xs">{s.payway_tran_id}</span>} wrap />}
             {s.payway_apv && <Detail label="APV" value={<span className="break-all font-mono text-xs">{s.payway_apv}</span>} wrap />}
+            {s.is_late && (
+              <Detail
+                label={t("Late payment")}
+                value={<span className="text-violet-700 dark:text-violet-400">{t("Paid after the last day to pay")}</span>}
+                wide
+              />
+            )}
           </dl>
+
+          {s.status === "approved" && (
+            <div className="rounded-xl border border-slate-200 px-4 py-3">
+              <p className="mb-2 text-xs text-slate-500">{t("Receipt")}</p>
+              <ReceiptActions url={s.receiptUrl} />
+            </div>
+          )}
 
           {s.admin_note && (
             <div className={s.status === "rejected" ? "rounded-xl border border-red-200 bg-red-50 p-3 text-sm" : "rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"}>
@@ -299,6 +324,19 @@ function Detail({ label, value, wide, wrap }: { label: string; value: ReactNode;
     <div className={wide ? "col-span-2 min-w-0" : "min-w-0"}>
       <dt className="text-xs text-slate-500">{label}</dt>
       <dd className={cn("font-medium text-slate-900", wrap ? "break-words" : "truncate")} title={typeof value === "string" ? value : undefined}>{value}</dd>
+    </div>
+  );
+}
+
+/** Shown instead of a screenshot for a payment an admin added by hand (cash, bank transfer, other). */
+function CashBadge({ amount, method }: { amount: string | null; method: "cash" | "bank" | "other" }) {
+  const t = useT();
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 bg-sky-50 p-4 text-center text-sky-800 dark:text-sky-300">
+      <Banknote className="h-10 w-10" />
+      <p className="text-sm font-semibold">{t(method === "cash" ? "Paid in cash" : method === "bank" ? "Paid by bank transfer" : "Paid (other)")}</p>
+      {amount && <p className="text-lg font-bold">{amount}</p>}
+      <p className="text-[11px] text-sky-700 dark:text-sky-400">{t(method === "cash" ? "Received at the office" : "Added by the office")}</p>
     </div>
   );
 }
