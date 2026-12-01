@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
+import { isAuthCookie, sessionExpiresAt } from "@/lib/session";
 
 const PUBLIC_PATHS = ["/login"];
 
@@ -33,18 +34,30 @@ export async function updateSession(request: NextRequest) {
 
   // Validates the JWT (do not trust getSession() on the server).
   const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims?.sub);
+  const claims = data?.claims;
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+
+  // A valid login still ends 2 hours after the admin signed in.
+  const expiresAt = sessionExpiresAt(claims);
+  const expired = Boolean(claims?.sub) && expiresAt !== null && Date.now() >= expiresAt;
+  const isAuthenticated = Boolean(claims?.sub) && !expired;
+
+  // On /login itself the old cookies are left alone: signing in replaces them.
+  if (expired && !isPublic) {
+    await revokeSession(supabase);
+    const res = path.startsWith("/api/")
+      ? NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      : NextResponse.redirect(loginUrl(request, path, "expired"));
+    for (const c of request.cookies.getAll()) if (isAuthCookie(c.name)) res.cookies.delete(c.name);
+    return res;
+  }
 
   if (!isAuthenticated && !isPublic) {
     if (path.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = path === "/" ? "" : `?next=${encodeURIComponent(path)}`;
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(loginUrl(request, path));
   }
 
   if (isAuthenticated && path === "/login") {
@@ -55,4 +68,24 @@ export async function updateSession(request: NextRequest) {
   }
 
   return response;
+}
+
+function loginUrl(request: NextRequest, path: string, error?: "expired") {
+  const url = request.nextUrl.clone();
+  url.pathname = "/login";
+  url.search = "";
+  if (error) url.searchParams.set("error", error);
+  if (path !== "/") url.searchParams.set("next", path);
+  return url;
+}
+
+/** Ends the session at Supabase too, so its refresh token can't be used again. Best effort. */
+async function revokeSession(supabase: { auth: { getSession(): Promise<{ data: { session: { access_token: string } | null } }> } }) {
+  const { data } = await supabase.auth.getSession(); // reads the cookie, no network call
+  const token = data.session?.access_token;
+  if (!token) return;
+  await fetch(`${publicEnv.supabaseUrl()}/auth/v1/logout?scope=local`, {
+    method: "POST",
+    headers: { apikey: publicEnv.supabasePublishableKey(), Authorization: `Bearer ${token}` },
+  }).catch(() => {});
 }

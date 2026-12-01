@@ -11,15 +11,19 @@ import { SignOutButton } from "./sign-out-button";
 import { useT } from "@/i18n/client";
 import { PrefsControls } from "@/i18n/prefs";
 import { BackgroundRefresh } from "@/components/ui/background-refresh";
+import { SessionTimer } from "./session-timer";
 
 export function AppShell({
   children,
   admin,
   dormitoryName,
+  sessionExpiresAt,
 }: {
   children: ReactNode;
   admin: { name: string; email: string; role: string };
   dormitoryName: string;
+  /** When the 2-hour login ends (ms), or null if unknown. */
+  sessionExpiresAt: number | null;
 }) {
   const pathname = usePathname();
   const t = useT();
@@ -79,6 +83,7 @@ export function AppShell({
   return (
     <div className="min-h-screen">
       <BackgroundRefresh />
+      <SessionTimer expiresAt={sessionExpiresAt} />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-surface lg:block">{sidebar}</aside>
 
