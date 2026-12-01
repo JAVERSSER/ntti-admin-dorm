@@ -21,6 +21,7 @@ export function StatCard({
   href,
   onClick,
   selected,
+  alert,
 }: {
   label: string;
   value: ReactNode;
@@ -32,9 +33,17 @@ export function StatCard({
   /** Makes the card a button that filters in place (no page load). */
   onClick?: () => void;
   selected?: boolean;
+  /** Red dot in the corner: something here needs attention. */
+  alert?: boolean;
 }) {
   const body = (
       <div className="flex items-start justify-between gap-3">
+        {alert && (
+          <span className="absolute -right-1 -top-1 flex h-3 w-3" aria-hidden>
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500 ring-2 ring-surface" />
+          </span>
+        )}
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500">{label}</p>
           <p className="mt-1.5 truncate text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
@@ -56,7 +65,7 @@ export function StatCard({
       </button>
     );
   }
-  if (!href) return <div className={cn(box, "border-slate-200")}>{body}</div>;
+  if (!href) return <div className={cn(box, "relative border-slate-200")}>{body}</div>;
   return (
     <Link href={href} scroll={false} aria-current={selected ? "page" : undefined} className={interactive}>
       {body}

@@ -26,10 +26,17 @@ const STATES: Record<PayState, { label: string; tone: "green" | "yellow" | "red"
   unpaid: { label: "Not paid", tone: "gray" },
 };
 
-/** Payment filter values, also used by the stat cards: "notpaid" = no payment or rejected. */
+/**
+ * Payment filter values, also used by the stat cards: "notpaid" = no payment sent,
+ * "rejected" = sent but rejected.
+ */
 const PAY_FILTERS = [
   { value: "paid", label: "Paid" },
+  { value: "pending", label: "Pending" },
   { value: "notpaid", label: "Not paid" },
+  { value: "rejected", label: "Rejected" },
+  // Not a tab: Not paid + Rejected together, used by the Overview page's "Not paid" links.
+  { value: "owing", label: "Not paid" },
 ] as const;
 type PayFilter = (typeof PAY_FILTERS)[number]["value"] | "";
 
@@ -38,8 +45,21 @@ function same(value: string | null, filter: string): boolean {
   return (value ?? "").trim().toLowerCase() === filter.trim().toLowerCase();
 }
 
-function payMatches(state: PayState | null, pay: PayFilter): boolean {
-  return pay === "notpaid" ? state === "unpaid" || state === "rejected" : state === pay;
+/** The dropdown filters, in order, and the resident field each one reads. */
+const FACETS = ["room", "school", "degree", "major", "grade"] as const;
+type Facet = (typeof FACETS)[number];
+const FACET_VALUE: Record<Facet, (r: ResidentRow) => string | null> = {
+  room: (r) => r.room,
+  school: (r) => r.institution,
+  degree: (r) => r.degree,
+  major: (r) => r.major,
+  grade: (r) => r.grade,
+};
+
+function payMatches(r: ResidentRow, pay: PayFilter): boolean {
+  if (pay === "notpaid") return r.state === "unpaid";
+  if (pay === "owing") return r.state === "unpaid" || r.state === "rejected";
+  return r.state === pay;
 }
 
 export type ResidentRow = DormResident & {
@@ -97,7 +117,8 @@ export function ResidentsBoard({
   const degree = params.get("degree") ?? "";
   const major = params.get("major") ?? "";
   const showMoved = params.get("show") === "moved";
-  const q = nameKey(params.get("q") ?? "");
+  const qRaw = (params.get("q") ?? "").trim();
+  const q = nameKey(qRaw);
 
   const active = useMemo(() => rows.filter((r) => r.is_active), [rows]);
   const moved = useMemo(() => rows.filter((r) => !r.is_active), [rows]);
@@ -116,49 +137,83 @@ export function ResidentsBoard({
     return { due: fee ? fee * active.length : 0, paid, remaining };
   }, [active, fee]);
 
-  const visible = useMemo(
-    () =>
-      (showMoved ? moved : active).filter((r) => {
-        if (room && r.room !== room) return false;
-        if (school && !same(r.institution, school)) return false;
-        if (grade && !same(r.grade, grade)) return false;
-        if (degree && !same(r.degree, degree)) return false;
-        if (major && !same(r.major, major)) return false;
-        if (q && !nameKey(r.full_name).includes(q)) return false;
-        if (pay && !showMoved && !payMatches(r.state, pay)) return false;
-        return true;
-      }),
-    [active, moved, showMoved, room, school, grade, degree, major, q, pay],
-  );
+  // Rows in the current tab that match the search box (name, or room number).
+  const base = useMemo(() => {
+    const roomQ = qRaw.toLowerCase();
+    return (showMoved ? moved : active).filter((r) => {
+      if (q && !nameKey(r.full_name).includes(q) && !r.room.toLowerCase().includes(roomQ)) return false;
+      if (pay && !showMoved && !payMatches(r, pay)) return false;
+      return true;
+    });
+  }, [active, moved, showMoved, q, qRaw, pay]);
+
+  const selected: Record<Facet, string> = { room, school, degree, major, grade };
+
+  /** Does the row pass every dropdown, except the one named in `skip`? */
+  const passes = (r: ResidentRow, skip?: Facet) =>
+    FACETS.every((f) => f === skip || !selected[f] || (f === "room" ? r.room === selected[f] : same(FACET_VALUE[f](r), selected[f])));
+
+  const visible = base.filter((r) => passes(r));
+
+  /**
+   * Each dropdown lists only the values that still give results with the other
+   * filters applied (so picking a school narrows the majors), with how many residents.
+   */
+  const facetOptions = (f: Facet, values: string[]) => {
+    const n = new Map<string, number>();
+    for (const r of base) {
+      if (!passes(r, f)) continue;
+      const v = (FACET_VALUE[f](r) ?? "").trim();
+      if (!v) continue;
+      const k = f === "room" ? v : v.toLowerCase();
+      n.set(k, (n.get(k) ?? 0) + 1);
+    }
+    return values
+      .map((v) => ({ v, c: n.get(f === "room" ? v : v.trim().toLowerCase()) ?? 0 }))
+      .filter(({ v, c }) => c > 0 || (selected[f] && (f === "room" ? v === selected[f] : same(v, selected[f]))))
+      .map(({ v, c }) => ({ value: v, label: `${v} (${formatNumber(c)})` }));
+  };
 
   // Update the address bar without asking the server for a new page.
-  function choosePay(next: PayFilter) {
+  function chooseView(next: PayFilter | "moved") {
     const sp = new URLSearchParams(params.toString());
-    if (next) sp.set("pay", next);
-    else sp.delete("pay");
+    sp.delete("pay");
     sp.delete("show");
+    if (next === "moved") sp.set("show", "moved");
+    else if (next) sp.set("pay", next);
     window.history.pushState(null, "", sp.size ? `${pathname}?${sp}` : pathname);
   }
+  const choosePay = (next: PayFilter) => chooseView(next);
+
+  const view: PayFilter | "moved" = showMoved ? "moved" : pay;
+  const tabs: { value: PayFilter | "moved"; label: string; count: number }[] = [
+    { value: "", label: t("All"), count: active.length },
+    { value: "paid", label: t("Paid"), count: counts.paid },
+    { value: "pending", label: t("Pending"), count: counts.pending },
+    { value: "notpaid", label: t("Not paid"), count: counts.unpaid },
+    { value: "rejected", label: t("Rejected"), count: counts.rejected },
+    { value: "moved", label: t("Moved out"), count: moved.length },
+  ];
 
   const onList = !showMoved;
   return (
     <>
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={"mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
         <StatCard label={t("Residents")} value={formatNumber(active.length)} icon={<Users className="h-5 w-5" />} accent="blue" hint={periodLabel} onClick={() => choosePay("")} selected={onList && !pay} />
         <StatCard
           label={t("Total due")}
           value={fee ? formatUsd(money.due) : "—"}
           icon={<Coins className="h-5 w-5" />}
           accent="slate"
-          hint={fee ? `${formatNumber(active.length)} × ${formatUsd(fee)}` : t("Set the monthly fee in Settings")}
+          hint={fee ? `${formatNumber(active.length)} × ${formatUsd(fee)} · ${t("{amount} remaining", { amount: formatUsd(money.remaining) })}` : t("Set the monthly fee in Settings")}
         />
         <StatCard label={t("Paid")} value={formatNumber(counts.paid)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" hint={t("{amount} collected", { amount: formatUsd(money.paid) })} onClick={() => choosePay("paid")} selected={onList && pay === "paid"} />
         <StatCard
           label={t("Not paid")}
-          value={formatNumber(counts.unpaid + counts.rejected)}
+          value={formatNumber(counts.unpaid)}
           icon={<UserX className="h-5 w-5" />}
-          accent="red"
-          hint={[fee ? t("{amount} remaining", { amount: formatUsd(money.remaining) }) : null, counts.rejected ? t("{n} rejected", { n: counts.rejected }) : null].filter(Boolean).join(" · ") || undefined}
+          accent="amber"
+          hint={counts.rejected ? t("+ {n} rejected, must pay again", { n: counts.rejected }) : t("No payment sent yet")}
           onClick={() => choosePay("notpaid")}
           selected={onList && pay === "notpaid"}
         />
@@ -167,17 +222,41 @@ export function ResidentsBoard({
       {notice}
 
       <Card>
+        {/* Payment state and moved-out list as tabs: every choice visible, one click. */}
+        <div role="tablist" aria-label={t("Payment")} className="flex gap-1 overflow-x-auto border-b border-slate-100 px-4 pt-3">
+          {tabs.map((tab) => {
+            const on = view === tab.value || (view === "owing" && (tab.value === "notpaid" || tab.value === "rejected"));
+            return (
+              <button
+                key={tab.value || "all"}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => chooseView(tab.value)}
+                className={cn(
+                  "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition",
+                  on ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800",
+                )}
+              >
+                {tab.label}
+                <span className={cn("rounded-full px-1.5 text-xs tabular-nums", on ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500")}>
+                  {formatNumber(tab.count)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
         <FilterBar
           local
-          searchPlaceholder={t("Search name…")}
+          searchPlaceholder={t("Search name or room…")}
           filters={[
-            { name: "pay", label: t("Payment"), options: PAY_FILTERS.map((s) => ({ value: s.value, label: t(s.label) })) },
-            { name: "room", label: t("Room"), options: rooms.map((r) => ({ value: r, label: r })) },
-            { name: "school", label: t("School"), options: schools.map((s) => ({ value: s, label: s })) },
-            { name: "degree", label: t("Degree"), options: degrees.map((d) => ({ value: d, label: d })) },
-            { name: "major", label: t("Major"), options: majors.map((m) => ({ value: m, label: m })) },
-            { name: "grade", label: t("Grade"), options: grades.map((g) => ({ value: g, label: g })) },
-            { name: "show", label: t("List"), options: [{ value: "moved", label: t("Moved out") }] },
+            { name: "room", label: t("Room"), options: facetOptions("room", rooms) },
+            { name: "school", label: t("School"), options: facetOptions("school", schools) },
+          ]}
+          moreFilters={[
+            { name: "degree", label: t("Degree"), options: facetOptions("degree", degrees) },
+            { name: "major", label: t("Major"), options: facetOptions("major", majors) },
+            { name: "grade", label: t("Grade"), options: facetOptions("grade", grades) },
           ]}
         >
           {monthSelect}
@@ -224,7 +303,9 @@ export function ResidentsBoard({
                   t.date(formatDate(r.created_at)),
                   r.is_active ? (
                     <div key="m">
-                      {st && <Badge tone={st.tone}>{t(st.label)}</Badge>}
+                      <div className="flex justify-end gap-1">
+                        {st && <Badge tone={st.tone}>{t(st.label)}</Badge>}
+                      </div>
                       <div className="mt-0.5 font-medium text-emerald-700 dark:text-emerald-400">{formatUsd(r.paid)}</div>
                       {r.remaining > 0 && <div className="text-xs font-medium text-red-600">{t("{amount} due", { amount: formatUsd(r.remaining) })}</div>}
                       {r.submittedAt && (
@@ -316,7 +397,13 @@ function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodL
           {r.institution && <p className="truncate text-xs text-slate-500">{r.institution}</p>}
           {(r.major || r.degree) && <p className="truncate text-xs text-slate-500">{[r.degree, r.major].filter(Boolean).join(" · ")}</p>}
         </div>
-        {r.is_active ? st && <Badge tone={st.tone} className="shrink-0">{t(st.label)}</Badge> : <Badge className="shrink-0">{t("Moved out")}</Badge>}
+        {r.is_active ? (
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {st && <Badge tone={st.tone}>{t(st.label)}</Badge>}
+          </div>
+        ) : (
+          <Badge className="shrink-0">{t("Moved out")}</Badge>
+        )}
       </div>
 
       {r.is_active && (

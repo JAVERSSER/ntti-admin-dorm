@@ -26,6 +26,7 @@ export async function saveExpense(id: string | null, formData: FormData): Promis
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/expenses");
     revalidatePath("/payments");
+    revalidatePath("/overview");
     return { ok: true, message: id ? "Expense updated." : "Expense added." };
   });
 }
@@ -38,6 +39,7 @@ export async function deleteExpense(id: string): Promise<ActionResult> {
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/expenses");
     revalidatePath("/payments");
+    revalidatePath("/overview");
     return { ok: true, message: "Expense deleted." };
   });
 }

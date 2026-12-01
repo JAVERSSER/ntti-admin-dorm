@@ -20,29 +20,41 @@ export async function reviewSubmission(id: string, status: SubmissionStatus, not
     const input = reviewSchema.parse({ id, status, admin_note: note });
     const supabase = await createClient();
 
-    // ABA PayWay confirmed these with the bank: they are not reviewed by hand.
+    // ABA PayWay payments are confirmed by the bank. Only one where PayWay received a
+    // different amount from the fee (saved as pending) is decided by hand, once: approve or reject.
     const { data: row, error: readError } = await supabase
       .from("payment_submissions")
-      .select("payway_tran_id")
+      .select("payway_tran_id, status, admin_note")
       .eq("id", input.id)
       .maybeSingle();
     if (readError) return { ok: false, error: dbErrorMessage(readError) };
     if (!row) return { ok: false, error: "Payment not found." };
-    if (row.payway_tran_id) return { ok: false, error: "Payments confirmed by ABA PayWay cannot be changed." };
+    const isPayway = !!row.payway_tran_id;
+    if (isPayway && (row.status !== "pending" || input.status === "pending")) {
+      return { ok: false, error: "Payments confirmed by ABA PayWay cannot be changed." };
+    }
 
     const pending = input.status === "pending";
-    const { error } = await supabase
+    let update = supabase
       .from("payment_submissions")
       .update({
         status: input.status,
-        admin_note: input.admin_note,
+        // Keep PayWay's note (amount received, APV) and add the decision after it.
+        admin_note: isPayway
+          ? [row.admin_note, input.status === "approved" ? "Approved by the office" : `Rejected: ${input.admin_note}`].filter(Boolean).join(" · ").slice(0, 500)
+          : input.admin_note,
         reviewed_by: pending ? null : admin.id,
         reviewed_at: pending ? null : new Date().toISOString(),
       })
       .eq("id", input.id);
+    // Still pending at the moment of writing, so two admins cannot decide it differently.
+    if (isPayway) update = update.eq("status", "pending");
+    const { data: changed, error } = await update.select("id");
     if (error) return { ok: false, error: dbErrorMessage(error) };
+    if (!changed?.length) return { ok: false, error: "This payment was already decided. Refresh the page." };
     revalidatePath("/payments");
     revalidatePath("/residents");
+    revalidatePath("/overview");
     return { ok: true, message: MESSAGES[input.status] };
   });
 }
@@ -96,6 +108,7 @@ export async function deleteRejectedPayment(id: string, reason?: string): Promis
 
     revalidatePath("/payments");
     revalidatePath("/residents");
+    revalidatePath("/overview");
     return { ok: true, message: "Payment deleted." };
   });
 }

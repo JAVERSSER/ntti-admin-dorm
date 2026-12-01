@@ -43,6 +43,22 @@ export function currentMonth(): string {
   return parts.slice(0, 7);
 }
 
+/** Today in Phnom Penh as YYYY-MM-DD. */
+export function todayLocal(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Phnom_Penh" }).format(now);
+}
+
+/**
+ * "Today" for Payment closed days. Dev only: PAYMENT_TEST_TODAY=YYYY-MM-DD pretends
+ * today is that date, so a past day (e.g. yesterday) can be closed for testing.
+ * Server only; ignored in production.
+ */
+export function closedDaysToday(): string {
+  const d = process.env.PAYMENT_TEST_TODAY;
+  if (process.env.NODE_ENV !== "production" && d && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  return todayLocal();
+}
+
 /** Parse YYYY-MM; returns the [start, end) timestamps in dormitory local time, or null. */
 export function monthRange(value: string): { start: string; end: string; label: string } | null {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);

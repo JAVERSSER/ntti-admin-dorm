@@ -12,6 +12,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "./cn";
 import { useT } from "@/i18n/client";
 
@@ -69,17 +70,32 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   },
 );
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(
-  function Select({ className, invalid, children, ...props }, ref) {
+/** A native select (keeps the phone's own picker) with a custom chevron. Size it with wrapperClassName. */
+export const Select = forwardRef<
+  HTMLSelectElement,
+  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; wrapperClassName?: string }
+>(
+  function Select({ className, invalid, wrapperClassName, children, ...props }, ref) {
     return (
-      <select
-        ref={ref}
-        className={cn(control, "h-10 pr-8", invalid ? "border-red-400" : "border-slate-300", className)}
-        aria-invalid={invalid || undefined}
-        {...props}
-      >
-        {children}
-      </select>
+      <div className={cn("group relative min-w-0", wrapperClassName)}>
+        <select
+          ref={ref}
+          className={cn(
+            control,
+            "h-10 cursor-pointer appearance-none truncate pr-9 [&>option]:bg-surface [&>option]:text-slate-900",
+            invalid ? "border-red-400" : "border-slate-300",
+            className,
+          )}
+          aria-invalid={invalid || undefined}
+          {...props}
+        >
+          {children}
+        </select>
+        <ChevronDown
+          aria-hidden
+          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-500 transition group-focus-within:text-blue-600"
+        />
+      </div>
     );
   },
 );

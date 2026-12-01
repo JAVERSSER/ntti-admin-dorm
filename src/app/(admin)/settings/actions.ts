@@ -9,6 +9,7 @@ import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
 import { editAdminSchema, newAdminSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { closedDaysToday } from "@/lib/format";
 
 /** Set the monthly fee (USD) that every dynamic ABA PayWay KHQR on the payment form asks for. */
 export async function updateMonthlyFee(formData: FormData): Promise<ActionResult> {
@@ -24,6 +25,33 @@ export async function updateMonthlyFee(formData: FormData): Promise<ActionResult
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/settings");
     return { ok: true, message: (await getT())("Monthly fee set to {fee}. New payment QRs use this amount.", { fee: `$${fee.toFixed(2)}` }) };
+  });
+}
+
+/**
+ * Set the days (Phnom Penh dates) on which residents cannot make a payment QR,
+ * e.g. the office stops payments on 2 December. Past dates are dropped.
+ */
+export async function updatePaymentClosedDays(formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await assertAdmin();
+    const today = closedDaysToday();
+    const raw = formData.getAll("dates").map((d) => String(d).trim()).filter(Boolean);
+    const valid = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+    if (raw.some((d) => !valid(d))) return { ok: false, error: "One of the dates is not valid.", fieldErrors: { dates: ["One of the dates is not valid."] } };
+    const dates = [...new Set(raw)].filter((d) => d >= today).sort();
+    if (dates.length > 366) return { ok: false, error: "Too many closed days." };
+    const note = String(formData.get("note") ?? "").trim().replace(/\s+/g, " ");
+    if (note.length > 300) return { ok: false, error: "The note is too long.", fieldErrors: { note: ["At most 300 characters."] } };
+
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("app_settings")
+      .update({ payment_closed_dates: dates, payment_closed_note: note || null, updated_by: admin.id })
+      .eq("id", 1);
+    if (error) return { ok: false, error: dbErrorMessage(error) };
+    revalidatePath("/settings");
+    return { ok: true, message: dates.length ? "Payment closed days saved." : "No closed days. Residents can pay every day." };
   });
 }
 

@@ -17,7 +17,7 @@ export async function saveRoom(id: string | null, formData: FormData): Promise<A
       ? await supabase.from("rooms").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("rooms").insert(input);
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/rooms");
+    revalidatePath("/setup");
     return { ok: true, message: id ? "Room updated." : "Room added." };
   });
 }
@@ -28,7 +28,7 @@ export async function setRoomActive(id: string, active: boolean): Promise<Action
     const supabase = await createClient();
     const { error } = await supabase.from("rooms").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/rooms");
+    revalidatePath("/setup");
     return { ok: true, message: active ? "Room activated." : "Room hidden from the payment form." };
   });
 }
@@ -41,7 +41,7 @@ export async function deleteRoom(id: string): Promise<ActionResult> {
     const { data, error } = await supabase.from("rooms").delete().eq("id", z.uuid().parse(id)).select("id");
     if (error) return { ok: false, error: dbErrorMessage(error) };
     if (!data?.length) return { ok: false, error: "Room not found or you are not allowed to delete it." };
-    revalidatePath("/rooms");
+    revalidatePath("/setup");
     return { ok: true, message: "Room deleted." };
   });
 }

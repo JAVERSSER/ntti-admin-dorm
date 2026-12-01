@@ -2,14 +2,14 @@ import { Fragment } from "react";
 import { Trash2, UserCheck, UserX } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateTime, monthOptions } from "@/lib/format";
+import { closedDaysToday, formatDate, formatDateTime, monthOptions } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { StatusBadge, Badge } from "@/components/ui/badge";
 import { ErrorNotice } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { EditAdminButton, ExportReportForm, MonthlyFeeForm, NewAdminButton } from "./forms";
+import { ClosedDaysForm, EditAdminButton, ExportReportForm, MonthlyFeeForm, NewAdminButton } from "./forms";
 import { deleteAdmin, setAdminActive } from "./actions";
 import type { Admin, AppSettings } from "@/lib/types";
 import { getT } from "@/i18n/server";
@@ -26,13 +26,30 @@ export default async function SettingsPage() {
   const isSuper = me.role === "super_admin";
   const fee = (settings as AppSettings | null)?.monthly_fee_usd;
   const monthlyFee = fee == null ? null : Number(fee);
+  const today = closedDaysToday();
+  const closedDates = ((settings as AppSettings | null)?.payment_closed_dates ?? []).filter((d) => d >= today).sort();
+  const closedToday = closedDates.includes(today);
+  const nextClosed = closedDates.find((d) => d > today) ?? null;
 
   return (
     <>
       <PageHeader title={t("Settings")} description={t("Monthly fee and administrator access.")} />
       {error && <ErrorNotice message={error.message} />}
 
-      <Card>
+      {/* At a glance: what residents see today. Each tile jumps to where it is changed. */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <a href="#payment" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm transition hover:border-slate-300 hover:shadow">
+          <p className="text-xs font-medium text-slate-500">{t("Monthly fee")}</p>
+          <p className={`mt-1 text-xl font-bold ${monthlyFee ? "text-slate-900" : "text-amber-700 dark:text-amber-400"}`}>{monthlyFee ? `$${monthlyFee.toFixed(2)}` : t("Not set")}</p>
+        </a>
+        <a href="#closed-days" className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm transition hover:border-slate-300 hover:shadow">
+          <p className="text-xs font-medium text-slate-500">{t("Payments today")}</p>
+          <p className={`mt-1 text-xl font-bold ${closedToday ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{closedToday ? t("Closed") : t("Open")}</p>
+          {nextClosed && <p className="mt-0.5 text-xs text-slate-500">{t("Next closed day: {date}", { date: t.date(formatDate(nextClosed)) })}</p>}
+        </a>
+      </div>
+
+      <Card id="payment">
         <CardHeader
           title={t("Payment")}
           description={t("Residents pay with a one-time ABA PayWay KHQR for this amount. Payments are confirmed automatically and show as approved.")}
@@ -49,10 +66,21 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
+      <Card id="closed-days" className="mt-6">
+        <CardHeader
+          title={t("Payment closed days")}
+          description={t("Stop residents from paying on chosen days, e.g. 2 December. QRs already paid are still recorded.")}
+          actions={closedToday ? <Badge tone="red">{t("Closed today")}</Badge> : <Badge tone="green">{t("Open today")}</Badge>}
+        />
+        <CardBody className="sm:max-w-xl">
+          <ClosedDaysForm dates={closedDates} note={(settings as AppSettings | null)?.payment_closed_note ?? null} today={today} />
+        </CardBody>
+      </Card>
+
       <Card className="mt-6">
         <CardHeader
           title={t("Export report")}
-          description={t("Pick a month or all months, then download one Excel file, one sheet per section: Summary (collected, spent and balance by month), Payments, Expenses, Residents, Rooms, Degrees, Majors, Grades, Schools and Settings.")}
+          description={t("Download one Excel file with payments, expenses, residents and a monthly summary.")}
           actions={<ExportReportForm months={monthOptions(24)} />}
         />
       </Card>

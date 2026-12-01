@@ -66,7 +66,7 @@ export function Modal({
             </button>
           </div>
           {children && <div className="overflow-y-auto px-5 py-4">{children}</div>}
-          {footer && <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
+          {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
         </div>
       )}
     </dialog>

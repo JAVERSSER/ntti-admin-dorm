@@ -17,6 +17,12 @@ export interface AppSettings {
   payment_qr_path: string | null;
   /** Amount (USD) every dynamic PayWay KHQR asks for. */
   monthly_fee_usd: number | string | null;
+  /** Dates (YYYY-MM-DD, Phnom Penh) on which residents cannot make a payment QR. */
+  payment_closed_dates?: string[] | null;
+  /** Optional reason shown to residents on a closed day. */
+  payment_closed_note?: string | null;
+  /** Day of the month (1–28) by which residents should have paid; null = no due day. */
+  payment_due_day?: number | null;
   updated_at: string;
 }
 

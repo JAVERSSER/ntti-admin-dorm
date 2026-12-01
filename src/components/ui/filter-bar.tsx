@@ -167,6 +167,30 @@ export function FilterBar({
           {moreFilters.map(renderSelect)}
         </div>
       )}
+      {/* Hidden filters stay visible as chips, each removable with one click. */}
+      {!showMore && moreActive > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-slate-500">{t("Filtered by")}:</span>
+          {moreFilters
+            .filter((f) => params.get(f.name))
+            .map((f) => {
+              const value = params.get(f.name)!;
+              const label = f.options.find((o) => o.value === value)?.label.replace(/\s*\(\d+\)$/, "") ?? value;
+              return (
+                <button
+                  key={f.name}
+                  type="button"
+                  onClick={() => update({ [f.name]: "" })}
+                  className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50/60 px-2.5 py-1 font-medium text-blue-800 hover:bg-blue-100"
+                  aria-label={t("Remove filter {label}", { label: `${f.label}: ${label}` })}
+                >
+                  {f.label}: {label}
+                  <X className="h-3 w-3" />
+                </button>
+              );
+            })}
+        </div>
+      )}
     </div>
   );
 }

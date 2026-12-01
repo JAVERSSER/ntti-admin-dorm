@@ -113,7 +113,7 @@ export async function syncResidentLists<T extends ListValues>(supabase: Supabase
     resolveSchools(supabase, residents.map((r) => r.institution)),
   ]);
 
-  for (const path of ["/residents", "/rooms", "/degrees", "/majors", "/grades", "/institutions"]) revalidatePath(path);
+  for (const path of ["/residents", "/setup"]) revalidatePath(path);
 
   return {
     newRooms,

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDownCircle, Scale, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { currentMonth, formatDate, formatMonth, monthOptions, sanitizeSearch } from "@/lib/format";
@@ -18,6 +19,9 @@ import type { DormExpense, PaymentSubmission } from "@/lib/types";
 import { getT } from "@/i18n/server";
 
 const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.value, c.label])) as Record<string, string>;
+
+/** Bar colours for the category breakdown, biggest category first. */
+const CATEGORY_BAR = ["bg-blue-500", "bg-emerald-500", "bg-amber-400", "bg-violet-500", "bg-rose-400", "bg-slate-400"];
 
 function one(v: string | string[] | undefined): string {
   return typeof v === "string" ? v : "";
@@ -55,6 +59,21 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const periodLabel = month === "all" ? t("All months") : t.date(formatMonth(`${month}-01`));
   const filtered = Boolean(q || category);
 
+  // Spent per category, biggest first; each one links to the same view filtered by it.
+  const byCategory = EXPENSE_CATEGORIES.map((c) => ({
+    ...c,
+    total: rows.filter((r) => r.category === c.value).reduce((sum, r) => sum + Number(r.amount), 0),
+  }))
+    .filter((c) => c.total > 0)
+    .sort((a, b) => b.total - a.total);
+  const categoryHref = (value: string) => {
+    const p = new URLSearchParams();
+    if (month !== currentMonth()) p.set("month", month);
+    if (q) p.set("q", one(sp.q));
+    p.set("category", value);
+    return `/expenses?${p}`;
+  };
+
   return (
     <>
       <PageHeader
@@ -73,6 +92,29 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         <StatCard label={t("Spent")} value={formatUsd(spent)} icon={<ArrowDownCircle className="h-5 w-5" />} accent="red" hint={filtered ? t("Matching the filters") : t(rows.length === 1 ? "{n} expense" : "{n} expenses", { n: rows.length })} />
         <StatCard label={t("Balance")} value={formatUsd(balance)} icon={<Scale className="h-5 w-5" />} accent={balance < 0 ? "amber" : "blue"} hint={t(balance < 0 ? "Spent more than collected" : "Collected − spent")} />
       </div>
+
+      {!category && spent > 0 && (
+        <Card className="mb-6 p-4">
+          <p className="text-sm font-semibold text-slate-900">{t("Spent by category")}</p>
+          <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            {byCategory.map((c, i) => (
+              <div key={c.value} className={CATEGORY_BAR[i % CATEGORY_BAR.length]} style={{ width: `${(c.total / spent) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {byCategory.map((c, i) => (
+              <li key={c.value}>
+                <Link href={categoryHref(c.value)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50">
+                  <span className={`h-2.5 w-2.5 rounded-full ${CATEGORY_BAR[i % CATEGORY_BAR.length]}`} />
+                  <span className="font-medium text-slate-900">{t(c.label)}</span>
+                  <span className="tabular-nums text-slate-600">{formatUsd(c.total)}</span>
+                  <span className="tabular-nums text-slate-400">{Math.round((c.total / spent) * 100)}%</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <FilterBar

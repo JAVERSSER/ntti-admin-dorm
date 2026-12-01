@@ -18,7 +18,7 @@ export async function saveDegree(id: string | null, formData: FormData): Promise
       ? await supabase.from("degrees").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("degrees").insert({ ...input, sort_order: await nextSortOrder(supabase, "degrees") });
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/degrees");
+    revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true, message: id ? "Degree updated." : "Degree added." };
   });
@@ -30,7 +30,7 @@ export async function setDegreeActive(id: string, active: boolean): Promise<Acti
     const supabase = await createClient();
     const { error } = await supabase.from("degrees").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/degrees");
+    revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true, message: active ? "Degree shown on the resident form." : "Degree hidden from the resident form." };
   });
@@ -42,7 +42,7 @@ export async function moveDegree(id: string, direction: "up" | "down"): Promise<
     await assertAdmin();
     const supabase = await createClient();
     await moveRow(supabase, "degrees", z.uuid().parse(id), z.enum(["up", "down"]).parse(direction));
-    revalidatePath("/degrees");
+    revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true };
   });
@@ -56,7 +56,7 @@ export async function deleteDegree(id: string): Promise<ActionResult> {
     const { data, error } = await supabase.from("degrees").delete().eq("id", z.uuid().parse(id)).select("id");
     if (error) return { ok: false, error: dbErrorMessage(error) };
     if (!data?.length) return { ok: false, error: "Degree not found or you are not allowed to delete it." };
-    revalidatePath("/degrees");
+    revalidatePath("/setup");
     return { ok: true, message: "Degree deleted." };
   });
 }

@@ -4,7 +4,6 @@ import { currentMonth, formatDateTime, keptMonths, monthRange } from "@/lib/form
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
-import { RefreshButton } from "@/components/ui/refresh-button";
 import { Card } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/empty-state";
 import { MonthSelect } from "../payments/month-select";
@@ -13,6 +12,7 @@ import { degreeNames } from "@/lib/degrees";
 import { majorNames } from "@/lib/majors";
 import { ResidentFormButton, type ResidentFormOptions } from "./resident-form";
 import { UploadButton } from "./upload";
+import { ExportPdfButton, ExportUnpaidButton } from "./export-pdf-button";
 import { ResidentsBoard, type ResidentRow } from "./residents-board";
 import type { DormResident } from "@/lib/types";
 import { getT } from "@/i18n/server";
@@ -91,8 +91,9 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
         title={t("Residents")}
         description={t("Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.", { period: periodLabel })}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <RefreshButton />
+          <div className="flex flex-wrap justify-end gap-2">
+            <ExportUnpaidButton />
+            <ExportPdfButton />
             <UploadButton />
             <ResidentFormButton options={formOptions} />
           </div>
@@ -125,7 +126,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
                 {unmatched.map((s) => (
                   <li key={s.id}>
                     <Link
-                      href={`/payments?${s.status === "approved" ? "" : `status=${s.status}&`}month=${monthParam}&q=${encodeURIComponent(s.student_name)}`}
+                      href={`/payments?status=${s.status}&month=${monthParam}&q=${encodeURIComponent(s.student_name)}`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50"
                     >
                       <span className="font-medium text-slate-900">{s.student_name}</span>

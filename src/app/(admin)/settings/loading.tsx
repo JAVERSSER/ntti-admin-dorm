@@ -1,13 +1,21 @@
+import type { ReactNode } from "react";
 import { Bone, SkeletonCard, SkeletonHeader, SkeletonPage, SkeletonTable } from "@/components/ui/skeleton";
 
-function CardTitle({ button = false }: { button?: boolean }) {
+/** Same as CardHeader: text-sm title (20px line), text-xs description lines (16px), actions on the right. */
+function CardTitle({ lines = 1, actions }: { lines?: number; actions?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-      <div className="space-y-2">
-        <Bone className="h-4 w-24" />
-        <Bone className="h-3 w-72 max-w-[60vw] bg-slate-100" />
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="min-w-0 flex-1">
+        <div className="flex h-5 items-center"><Bone className="h-4 w-24" /></div>
+        <div className="mt-0.5">
+          {Array.from({ length: lines }).map((_, i) => (
+            <div key={i} className="flex h-4 items-center">
+              <Bone className={i === lines - 1 ? "h-3 w-72 max-w-[60vw] bg-slate-100" : "h-3 w-full max-w-xl bg-slate-100"} />
+            </div>
+          ))}
+        </div>
       </div>
-      {button && <div className="h-10 w-28 rounded-lg bg-blue-200/70" />}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -23,13 +31,13 @@ function FieldBones({ control }: { control: string }) {
   );
 }
 
-// Payment card (current fee + fee form), Payment QR card (QR image + upload), then the Administrators table.
+// Payment card (current fee + fee form), Export report card (header only: month select + button), then the Administrators table.
 export default function Loading() {
   return (
     <SkeletonPage>
       <SkeletonHeader buttons={0} />
       <SkeletonCard>
-        <CardTitle />
+        <CardTitle lines={2} />
         <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-start">
           <div className="flex w-full shrink-0 flex-col items-center justify-center rounded-lg bg-slate-50 p-6 sm:w-56">
             <div className="flex h-4 items-center"><Bone className="h-3 w-20 bg-slate-200/60" /></div>
@@ -42,19 +50,18 @@ export default function Loading() {
         </div>
       </SkeletonCard>
       <SkeletonCard className="mt-6">
-        <CardTitle />
-        <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-start">
-          <div className="flex w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg bg-slate-50 p-3 sm:w-56">
-            <div className="h-56 w-44 rounded-md bg-slate-200/70" />
-            <div className="flex h-4 items-center"><Bone className="h-3 w-32 bg-slate-200/60" /></div>
-          </div>
-          <div className="w-full sm:max-w-sm">
-            <FieldBones control="h-[42px] w-full rounded-lg border border-dashed border-slate-300" />
-          </div>
-        </div>
+        <CardTitle
+          lines={2}
+          actions={
+            <>
+              <div className="h-10 w-44 rounded-lg border border-slate-200 bg-slate-50" />
+              <div className="h-10 w-48 rounded-lg bg-blue-200/70" />
+            </>
+          }
+        />
       </SkeletonCard>
       <SkeletonCard className="mt-6">
-        <CardTitle button />
+        <CardTitle actions={<div className="h-8 w-36 rounded-lg bg-blue-200/70" />} />
         <SkeletonTable
           rows={5}
           columns={[

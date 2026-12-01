@@ -26,6 +26,7 @@ export async function saveResident(id: string | null, formData: FormData): Promi
       : await supabase.from("dorm_residents").insert(input);
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/residents");
+    revalidatePath("/overview");
     return { ok: true, message: id ? "Resident updated." : "Resident added." };
   });
 }
@@ -37,6 +38,7 @@ export async function setResidentActive(id: string, active: boolean): Promise<Ac
     const { error } = await supabase.from("dorm_residents").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/residents");
+    revalidatePath("/overview");
     return { ok: true, message: active ? "Resident moved back in." : "Resident marked as moved out." };
   });
 }
@@ -49,6 +51,7 @@ export async function deleteResident(id: string): Promise<ActionResult> {
     const { error } = await supabase.from("dorm_residents").delete().eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/residents");
+    revalidatePath("/overview");
     return { ok: true, message: "Resident deleted." };
   });
 }
@@ -136,6 +139,7 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
     }
 
     revalidatePath("/residents");
+    revalidatePath("/overview");
     return {
       ok: true,
       message: newRooms

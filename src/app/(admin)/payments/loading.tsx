@@ -1,8 +1,7 @@
 import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonPager, SkeletonStats } from "@/components/ui/skeleton";
 
-// Same layout as the Payments page: header with a small Refresh button, the 4 money boxes
-// (Total due, Collected, Remaining, Spent), the Approved / Pending / Rejected boxes, then the card with
-// filters and the 24-screenshot grid.
+// Same layout as the Payments page: header with a small Refresh button, the Approved / Pending /
+// Rejected boxes, then the card with filters and the 24-screenshot grid.
 export default function Loading() {
   return (
     <SkeletonPage>
@@ -13,7 +12,6 @@ export default function Loading() {
         </div>
         <div className="h-8 w-24 rounded-lg border border-slate-300 bg-surface" />
       </div>
-      <SkeletonStats count={4} cols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" className="mb-3" />
       <SkeletonStats count={3} cols="grid-cols-1 sm:grid-cols-3" />
       <SkeletonCard>
         <SkeletonFilterBar selects={2} />

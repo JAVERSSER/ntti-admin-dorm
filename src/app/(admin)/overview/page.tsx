@@ -1,0 +1,299 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { CheckCircle2, ChevronRight, Clock, UserX } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { currentMonth, formatNumber, keptMonths } from "@/lib/format";
+import { matchPayments, type PayState, type SubmissionLite } from "@/lib/match";
+import { formatUsd, monthlyFee, paidAmount } from "@/lib/money";
+import { PageHeader } from "@/components/ui/page-header";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { Card } from "@/components/ui/card";
+import { EmptyState, ErrorNotice } from "@/components/ui/empty-state";
+import { cn } from "@/components/ui/cn";
+import type { DormResident } from "@/lib/types";
+import { getT } from "@/i18n/server";
+
+type Resident = Pick<DormResident, "id" | "room" | "full_name">;
+type Sub = SubmissionLite & { for_month: string };
+
+/** People counts and money for one month, counted per resident (not per screenshot). */
+type MonthStats = {
+  paid: number;
+  pending: number;
+  /** No payment, or only a rejected one. */
+  unpaid: number;
+  collected: number;
+  /** Fee minus what came in, for everyone not fully paid (waiting review included). */
+  owed: number;
+  /** Per resident: their state and what they still owe. */
+  people: Map<string, { state: PayState; owed: number }>;
+};
+
+type RoomStats = { room: string; total: number; paid: number; pending: number; unpaid: number; owed: number; unpaidNames: string[] };
+
+function one(v: string | string[] | undefined): string {
+  return typeof v === "string" ? v : "";
+}
+
+function monthStats(residents: Resident[], subs: Sub[], month: string, fee: number | null): MonthStats {
+  const { result } = matchPayments(residents, subs.filter((s) => s.for_month.startsWith(month)));
+  const s: MonthStats = { paid: 0, pending: 0, unpaid: 0, collected: 0, owed: 0, people: new Map() };
+  for (const r of residents) {
+    const m = result.get(r.id);
+    const state = m?.state ?? "unpaid";
+    const paid = paidAmount(m?.submission, fee);
+    const owed = fee ? Math.max(0, fee - paid) : 0;
+    s.people.set(r.id, { state, owed });
+    s.collected += paid;
+    s.owed += owed;
+    if (state === "paid") s.paid++;
+    else if (state === "pending") s.pending++;
+    else s.unpaid++;
+  }
+  return s;
+}
+
+const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+
+export default async function OverviewPage({ searchParams }: PageProps<"/overview">) {
+  const sp = await searchParams;
+  // Only the last 3 months are kept (older payments are deleted automatically), newest first.
+  const months = keptMonths();
+  const month = months.some((m) => m.value === one(sp.month)) ? one(sp.month) : currentMonth();
+
+  const supabase = await createClient();
+  const t = await getT();
+
+  const [residentsRes, subsRes, fee, expensesRes] = await Promise.all([
+    supabase.from("dorm_residents").select("id, room, full_name").eq("is_active", true).order("room").order("full_name").limit(2000),
+    supabase
+      .from("payment_submissions")
+      .select("id, room, student_name, status, created_at, amount, for_month")
+      .gte("for_month", `${months.at(-1)!.value}-01`)
+      .limit(5000),
+    monthlyFee(supabase),
+    supabase.from("dorm_expenses").select("amount").eq("for_month", `${month}-01`).limit(5000),
+  ]);
+
+  const residents = (residentsRes.data ?? []) as Resident[];
+  const subs = (subsRes.data ?? []) as Sub[];
+  const total = residents.length;
+
+  // Every kept month, for the comparison strip; the chosen one drives the rest of the page.
+  const perMonth = months.map((m) => ({ ...m, stats: monthStats(residents, subs, m.value, fee) }));
+  const cur = perMonth.find((m) => m.value === month)!;
+  const s = cur.stats;
+  const monthLabel = t.date(cur.label);
+  // null when the expenses table does not exist yet (migration not run).
+  const spent = expensesRes.error ? null : (expensesRes.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
+
+  // Per room, rooms with the most people not paid first, then the most waiting review.
+  const byRoom = new Map<string, RoomStats>();
+  for (const r of residents) {
+    const room = byRoom.get(r.room) ?? byRoom.set(r.room, { room: r.room, total: 0, paid: 0, pending: 0, unpaid: 0, owed: 0, unpaidNames: [] }).get(r.room)!;
+    const { state, owed } = s.people.get(r.id) ?? { state: "unpaid" as PayState, owed: 0 };
+    room.total++;
+    room.owed += owed;
+    if (state === "paid") room.paid++;
+    else if (state === "pending") room.pending++;
+    else {
+      room.unpaid++;
+      room.unpaidNames.push(r.full_name);
+    }
+  }
+  const rooms = [...byRoom.values()].sort(
+    (a, b) => b.unpaid - a.unpaid || b.pending - a.pending || a.room.localeCompare(b.room, undefined, { numeric: true }),
+  );
+  const roomsDone = rooms.filter((r) => r.paid === r.total).length;
+
+  const residentsLink = (extra: string) => `/residents?month=${month}${extra}`;
+  const error = residentsRes.error ?? subsRes.error;
+
+  return (
+    <>
+      <PageHeader title={t("Overview")} description={t("Who has paid for {period}, by room.", { period: monthLabel })} actions={<RefreshButton />} />
+      {error && <ErrorNotice message={error.message} />}
+
+      {/* Month tabs: one click to switch, newest on the right like a calendar. */}
+      <div className="mb-4 inline-flex rounded-xl border border-slate-200 bg-surface p-1 shadow-sm">
+        {[...perMonth].reverse().map((m) => (
+          <Link
+            key={m.value}
+            href={`/overview?month=${m.value}`}
+            scroll={false}
+            aria-current={m.value === month ? "page" : undefined}
+            className={cn(
+              "rounded-lg px-4 py-1.5 text-sm font-medium transition-colors",
+              m.value === month ? "bg-blue-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100",
+            )}
+          >
+            {t.date(m.label)}
+            {m.value === currentMonth() && <span className={cn("ml-1.5 text-xs", m.value === month ? "text-blue-100" : "text-slate-400")}>· {t("This month")}</span>}
+          </Link>
+        ))}
+      </div>
+
+      {total === 0 ? (
+        <Card>
+          <EmptyState title={t("No residents yet")} description={t("Add residents on the Residents page to see who has paid.")} />
+        </Card>
+      ) : (
+        <>
+          {/* The big picture: one bar, three numbers that always add up to everyone. */}
+          <Card className="mb-4 p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-lg font-semibold text-slate-900">
+                {t("{paid} of {total} people paid", { paid: formatNumber(s.paid), total: formatNumber(total) })}
+              </p>
+              <p className="text-2xl font-bold tabular-nums text-slate-900">{pct(s.paid, total)}%</p>
+            </div>
+            <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-slate-100" role="img" aria-label={t("{paid} of {total} people paid", { paid: s.paid, total })}>
+              <div className="bg-emerald-500" style={{ width: `${(s.paid / total) * 100}%` }} />
+              <div className="bg-amber-400" style={{ width: `${(s.pending / total) * 100}%` }} />
+              <div className="bg-red-400" style={{ width: `${(s.unpaid / total) * 100}%` }} />
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <PeopleBox
+                href={residentsLink("&pay=paid")}
+                tone="green"
+                icon={<CheckCircle2 className="h-5 w-5" />}
+                label={t("Paid")}
+                count={s.paid}
+                hint={t("{amount} collected", { amount: formatUsd(s.collected) })}
+              />
+              <PeopleBox
+                href={`/payments?status=pending&month=${month}`}
+                tone="amber"
+                icon={<Clock className="h-5 w-5" />}
+                label={t("Waiting review")}
+                count={s.pending}
+                hint={s.pending ? t("Approve or reject these") : t("Nothing to review")}
+              />
+              <PeopleBox
+                href={residentsLink("&pay=owing")}
+                tone="red"
+                icon={<UserX className="h-5 w-5" />}
+                label={t("Not paid")}
+                count={s.unpaid}
+                hint={fee ? t("{amount} still owed", { amount: formatUsd(s.owed) }) : t("Set the monthly fee in Settings")}
+              />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-slate-100 pt-4 text-sm text-slate-600">
+              <span>
+                {t("Total due")}: <b className="tabular-nums text-slate-900">{fee ? formatUsd(fee * total) : "—"}</b>
+                {fee ? <span className="text-slate-400"> ({formatNumber(total)} × {formatUsd(fee)})</span> : null}
+              </span>
+              {spent != null && (
+                <Link href={`/expenses?month=${month}`} className="hover:text-blue-600">
+                  {t("Spent")}: <b className="tabular-nums text-slate-900">{formatUsd(spent)}</b>
+                  <span className="text-slate-400"> · {t("Balance {amount}", { amount: formatUsd(s.collected - spent) })}</span>
+                </Link>
+              )}
+            </div>
+          </Card>
+
+          {/* Rooms: problems first. */}
+          <Card className="mb-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-4">
+              <h2 className="text-sm font-semibold text-slate-900">{t("Rooms")}</h2>
+              <p className="text-xs text-slate-500">
+                {t("{done} of {total} rooms fully paid", { done: roomsDone, total: rooms.length })}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {rooms.map((r) => (
+                <RoomCard key={r.room} r={r} fee={fee} href={residentsLink(`&room=${encodeURIComponent(r.room)}${r.unpaid ? "&pay=owing" : ""}`)} t={t} />
+              ))}
+            </div>
+          </Card>
+
+          {/* Compare the kept months. */}
+          <Card className="p-5">
+            <h2 className="text-sm font-semibold text-slate-900">{t("Last {n} months", { n: perMonth.length })}</h2>
+            <ul className="mt-3 space-y-2">
+              {perMonth.map((m) => {
+                const p = pct(m.stats.paid, total);
+                return (
+                  <li key={m.value}>
+                    <Link href={`/overview?month=${m.value}`} scroll={false} className={cn("flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50", m.value === month && "bg-slate-50")}>
+                      <span className={cn("w-24 shrink-0", m.value === month ? "font-semibold text-slate-900" : "text-slate-600")}>{t.date(m.label)}</span>
+                      <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${p}%` }} />
+                      </span>
+                      <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-slate-900">{p}%</span>
+                      <span className="hidden w-40 shrink-0 text-right text-xs text-slate-500 sm:block">
+                        {t("{paid}/{total} paid · {amount}", { paid: m.stats.paid, total, amount: formatUsd(m.stats.collected) })}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+const TONES = {
+  green: "bg-emerald-50 text-emerald-700 dark:text-emerald-300",
+  amber: "bg-amber-50 text-amber-700 dark:text-amber-300",
+  red: "bg-red-50 text-red-700 dark:text-red-400",
+};
+
+function PeopleBox({ href, tone, icon, label, count, hint }: { href: string; tone: keyof typeof TONES; icon: ReactNode; label: string; count: number; hint: string }) {
+  return (
+    <Link href={href} className={cn("group flex items-center gap-3 rounded-xl p-4 transition hover:shadow-md", TONES[tone])}>
+      <div className="shrink-0">{icon}</div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium opacity-80">{label}</p>
+        <p className="text-2xl font-bold tabular-nums leading-tight">{formatNumber(count)}</p>
+        <p className="truncate text-xs opacity-80">{hint}</p>
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 opacity-50 transition group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+
+const ROOM_TONE = {
+  unpaid: "border-t-red-500",
+  pending: "border-t-amber-400",
+  done: "border-t-emerald-500",
+};
+
+function RoomCard({ r, fee, href, t }: { r: RoomStats; fee: number | null; href: string; t: Awaited<ReturnType<typeof getT>> }) {
+  const tone = r.unpaid ? "unpaid" : r.pending ? "pending" : "done";
+  const shownNames = r.unpaidNames.slice(0, 3);
+  return (
+    <Link href={href} className={cn("flex flex-col rounded-xl border border-t-4 border-slate-200 bg-surface p-4 shadow-sm transition hover:shadow-md", ROOM_TONE[tone])}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-base font-semibold text-slate-900">{r.room}</p>
+        <p className="text-sm font-semibold tabular-nums text-slate-700">
+          {r.paid}/{r.total} <span className="text-xs font-normal text-slate-500">{t("paid")}</span>
+        </p>
+      </div>
+      <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="bg-emerald-500" style={{ width: `${(r.paid / r.total) * 100}%` }} />
+        <div className="bg-amber-400" style={{ width: `${(r.pending / r.total) * 100}%` }} />
+        <div className="bg-red-400" style={{ width: `${(r.unpaid / r.total) * 100}%` }} />
+      </div>
+      {tone === "done" ? (
+        <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">{t("Everyone has paid")}</p>
+      ) : (
+        <div className="mt-3 space-y-1 text-xs">
+          {fee && r.owed > 0 ? <p className="font-semibold text-red-700 dark:text-red-400">{t("{amount} still owed", { amount: formatUsd(r.owed) })}</p> : null}
+          {shownNames.length > 0 && (
+            <p className="text-slate-600">
+              {t("Not paid")}: {shownNames.join(", ")}
+              {r.unpaidNames.length > shownNames.length && ` ${t("+{n} more", { n: r.unpaidNames.length - shownNames.length })}`}
+            </p>
+          )}
+          {r.pending > 0 && <p className="text-amber-700 dark:text-amber-300">{t("{n} waiting review", { n: r.pending })}</p>}
+        </div>
+      )}
+    </Link>
+  );
+}

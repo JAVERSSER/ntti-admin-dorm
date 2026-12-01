@@ -130,7 +130,7 @@ export function SkeletonTable({ columns, rows = PAGE_SIZE }: { columns: Skeleton
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-slate-100 bg-surface">
           {Array.from({ length: rows }).map((_, r) => (
             <tr key={r}>
               {columns.map((c, i) => (

@@ -38,10 +38,10 @@ export function AppShell({
   const sidebar = (
     <nav className="flex h-full flex-col">
       <Link
-        href="/payments"
+        href="/overview"
         prefetch
         onClick={() => setOpen(false)}
-        title={t("Go to Payments")}
+        title={t("Go to Overview")}
         className="flex h-16 items-center gap-3 border-b border-slate-200 px-5 transition-colors hover:bg-slate-50"
       >
         <Image src="/logo.png" alt="" unoptimized width={34} height={34} className="rounded-full" priority />

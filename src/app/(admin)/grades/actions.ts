@@ -18,7 +18,7 @@ export async function saveGrade(id: string | null, formData: FormData): Promise<
       ? await supabase.from("grades").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("grades").insert({ ...input, sort_order: await nextSortOrder(supabase, "grades") });
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/grades");
+    revalidatePath("/setup");
     return { ok: true, message: id ? "Grade updated." : "Grade added." };
   });
 }
@@ -29,7 +29,7 @@ export async function setGradeActive(id: string, active: boolean): Promise<Actio
     const supabase = await createClient();
     const { error } = await supabase.from("grades").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/grades");
+    revalidatePath("/setup");
     return { ok: true, message: active ? "Grade shown on the payment form." : "Grade hidden from the payment form." };
   });
 }
@@ -40,7 +40,7 @@ export async function moveGrade(id: string, direction: "up" | "down"): Promise<A
     await assertAdmin();
     const supabase = await createClient();
     await moveRow(supabase, "grades", z.uuid().parse(id), z.enum(["up", "down"]).parse(direction));
-    revalidatePath("/grades");
+    revalidatePath("/setup");
     return { ok: true };
   });
 }
@@ -53,7 +53,7 @@ export async function deleteGrade(id: string): Promise<ActionResult> {
     const { data, error } = await supabase.from("grades").delete().eq("id", z.uuid().parse(id)).select("id");
     if (error) return { ok: false, error: dbErrorMessage(error) };
     if (!data?.length) return { ok: false, error: "Grade not found or you are not allowed to delete it." };
-    revalidatePath("/grades");
+    revalidatePath("/setup");
     return { ok: true, message: "Grade deleted." };
   });
 }

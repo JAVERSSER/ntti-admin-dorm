@@ -18,7 +18,7 @@ export async function saveMajor(id: string | null, formData: FormData): Promise<
       ? await supabase.from("majors").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("majors").insert({ ...input, sort_order: await nextSortOrder(supabase, "majors") });
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/majors");
+    revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true, message: id ? "Major updated." : "Major added." };
   });
@@ -30,7 +30,7 @@ export async function setMajorActive(id: string, active: boolean): Promise<Actio
     const supabase = await createClient();
     const { error } = await supabase.from("majors").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
-    revalidatePath("/majors");
+    revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true, message: active ? "Major shown on the resident form." : "Major hidden from the resident form." };
   });
@@ -42,7 +42,7 @@ export async function moveMajor(id: string, direction: "up" | "down"): Promise<A
     await assertAdmin();
     const supabase = await createClient();
     await moveRow(supabase, "majors", z.uuid().parse(id), z.enum(["up", "down"]).parse(direction));
-    revalidatePath("/majors");
+    revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true };
   });
@@ -56,7 +56,7 @@ export async function deleteMajor(id: string): Promise<ActionResult> {
     const { data, error } = await supabase.from("majors").delete().eq("id", z.uuid().parse(id)).select("id");
     if (error) return { ok: false, error: dbErrorMessage(error) };
     if (!data?.length) return { ok: false, error: "Major not found or you are not allowed to delete it." };
-    revalidatePath("/majors");
+    revalidatePath("/setup");
     return { ok: true, message: "Major deleted." };
   });
 }

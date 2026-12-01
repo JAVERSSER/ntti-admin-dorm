@@ -74,7 +74,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
  * "/\evil.com" (browsers read "\" as "/") and anything that resolves to another origin.
  */
 function safeNext(next: string | undefined): string {
-  const fallback = "/payments";
+  const fallback = "/overview";
   if (!next || !next.startsWith("/") || /[\\\s\u0000-\u001f]/.test(next) || next.startsWith("//")) return fallback;
   try {
     const url = new URL(next, "https://admin.invalid");
