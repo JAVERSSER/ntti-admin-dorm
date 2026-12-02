@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "./cn";
 import { MONTHS } from "@/lib/format";
 import { useT } from "@/i18n/client";
 
+const POP_WIDTH = 256;
+const GAP = 6;
+const EDGE = 8;
+type Pos = { top: number; left: number; width: number };
+
 /**
  * Month field in the style of DatePicker: a button showing the month ("December 2026")
  * that opens a year view with all 12 months. ‹ › change the year. Months outside min–max
  * (YYYY-MM) cannot be picked. With `withAll`, an "All months" button picks "all". Closes on a pick, a click outside, or Escape.
+ * The year view is drawn into <body> with fixed positioning, so a Modal's scrolling body
+ * cannot cut it off; it opens above the field when there is no room below.
  */
 export function MonthPicker({
   value,
@@ -31,18 +39,66 @@ export function MonthPicker({
   const startYear = () => Number((value !== "all" && value ? value : max ?? new Date().toISOString()).slice(0, 4));
   const [year, setYear] = useState(startYear);
   const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<Pos | null>(null);
+
+  /** Place the year view under the field (or above it), inside the visible part of the screen. */
+  const place = useCallback(() => {
+    const tr = trigger.current;
+    const p = pop.current;
+    if (!tr || !p) return;
+    const r = tr.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const viewLeft = vv ? vv.offsetLeft : 0;
+    const viewH = vv ? vv.height : window.innerHeight;
+    const viewW = vv ? vv.width : document.documentElement.clientWidth || window.innerWidth;
+    const width = Math.min(POP_WIDTH, viewW - EDGE * 2);
+    const h = p.offsetHeight;
+    const below = viewTop + viewH - r.bottom - GAP - EDGE;
+    const above = r.top - viewTop - GAP - EDGE;
+    const up = below < h && above > below;
+    const top = Math.max(viewTop + EDGE, up ? r.top - GAP - h : r.bottom + GAP);
+    const left = Math.min(Math.max(r.left, viewLeft + EDGE), viewLeft + viewW - EDGE - width);
+    setPos((prev) => (prev && prev.top === top && prev.left === left && prev.width === width ? prev : { top, left, width }));
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place, withAll]);
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const inside = (n: Node) => !!(box.current?.contains(n) || pop.current?.contains(n));
+    const onDown = (e: PointerEvent) => !inside(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" && e.key !== "Esc") return;
+      // Close only the year view, not the Modal it is in.
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && pop.current?.contains(e.target)) return;
+      place();
+    };
+    const vv = window.visualViewport;
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
+    vv?.addEventListener("resize", place);
+    vv?.addEventListener("scroll", place);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
+      vv?.removeEventListener("resize", place);
+      vv?.removeEventListener("scroll", place);
     };
-  }, [open]);
+  }, [open, place]);
 
   const ok = (ym: string) => (!min || ym >= min) && (!max || ym <= max);
   const canPrev = !min || year - 1 >= Number(min.slice(0, 4));
@@ -56,6 +112,7 @@ export function MonthPicker({
   return (
     <div ref={box} className="relative w-full min-w-0">
       <button
+        ref={trigger}
         type="button"
         disabled={disabled}
         aria-haspopup="dialog"
@@ -75,11 +132,13 @@ export function MonthPicker({
         <CalendarRange className="size-4 shrink-0 text-slate-500" aria-hidden />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={pop}
           role="dialog"
           aria-label={t("Pick a month")}
-          className="absolute left-0 z-40 mt-1.5 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-surface p-2.5 shadow-lg ring-1 ring-black/5"
+          className="fixed z-[70] rounded-lg border border-slate-200 bg-surface p-2.5 text-left text-sm font-normal shadow-lg ring-1 ring-black/5"
+          style={pos ? { top: pos.top, left: pos.left, width: pos.width } : { top: 0, left: 0, width: POP_WIDTH, visibility: "hidden" }}
         >
           <div className="mb-2 flex items-center justify-between">
             <button
@@ -146,7 +205,8 @@ export function MonthPicker({
               </button>
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

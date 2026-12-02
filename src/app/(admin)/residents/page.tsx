@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, monthRange } from "@/lib/format";
 import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
+import { MonthSelect } from "../payments/month-select";
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
@@ -93,6 +94,10 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
           </>
         }
       />
+      {/* Month picker, the same as on Overview: which month's payments count as paid. */}
+      <div className="mb-4 w-56">
+        <MonthSelect value={monthParam} withAll={false} />
+      </div>
       {error && <ErrorNotice message={error.message} />}
 
       <ResidentsBoard

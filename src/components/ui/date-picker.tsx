@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarDays,
   ChevronDown,
@@ -10,6 +11,12 @@ import {
 import { cn } from "./cn";
 import { formatDate, MONTHS } from "@/lib/format";
 import { useT } from "@/i18n/client";
+
+/** Narrowest the calendar gets (px); wider when the field is wider. */
+const POP_MIN = 272;
+const GAP = 6;
+const EDGE = 8;
+type Pos = { top: number; left: number; width: number };
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -46,6 +53,8 @@ function todayLocal(): string {
  * under it, styled like the rest of the admin (no browser date picker). Days outside
  * min–max cannot be picked; ‹ › stop at the months of min and max. Closes on a pick,
  * a click outside, or Escape. Value and onChange use YYYY-MM-DD.
+ * The calendar is drawn into <body> with fixed positioning, so a Modal's scrolling body
+ * cannot cut it off; it opens above the field when there is no room below.
  */
 export function DatePicker({
   id,
@@ -72,18 +81,67 @@ export function DatePicker({
   const box = useRef<HTMLDivElement>(null);
   const today = todayLocal();
 
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<Pos | null>(null);
+
+  /** Place the calendar under the field (or above it), inside the visible part of the screen. */
+  const place = useCallback(() => {
+    const tr = trigger.current;
+    const p = pop.current;
+    if (!tr || !p) return;
+    const r = tr.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const viewLeft = vv ? vv.offsetLeft : 0;
+    const viewH = vv ? vv.height : window.innerHeight;
+    const viewW = vv ? vv.width : document.documentElement.clientWidth || window.innerWidth;
+    const width = Math.min(Math.max(r.width, POP_MIN), viewW - EDGE * 2);
+    const h = p.offsetHeight;
+    const below = viewTop + viewH - r.bottom - GAP - EDGE;
+    const above = r.top - viewTop - GAP - EDGE;
+    const up = below < h && above > below;
+    const top = Math.max(viewTop + EDGE, up ? r.top - GAP - h : r.bottom + GAP);
+    const left = Math.min(Math.max(r.left, viewLeft + EDGE), viewLeft + viewW - EDGE - width);
+    setPos((prev) => (prev && prev.top === top && prev.left === left && prev.width === width ? prev : { top, left, width }));
+  }, []);
+
+  // Place it before the browser paints, and again when the calendar changes height.
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place, mode, view]);
+
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: PointerEvent) =>
-      !box.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const inside = (n: Node) => !!(box.current?.contains(n) || pop.current?.contains(n));
+    const onDown = (e: PointerEvent) => !inside(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" && e.key !== "Esc") return;
+      // Close only the calendar, not the Modal it is in.
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && pop.current?.contains(e.target)) return;
+      place();
+    };
+    const vv = window.visualViewport;
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
+    vv?.addEventListener("resize", place);
+    vv?.addEventListener("scroll", place);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
+      vv?.removeEventListener("resize", place);
+      vv?.removeEventListener("scroll", place);
     };
-  }, [open]);
+  }, [open, place]);
 
   const ok = (d: string) => (!min || d >= min) && (!max || d <= max);
   const [y, m] = view.split("-").map(Number);
@@ -103,8 +161,9 @@ export function DatePicker({
     setView((v) => addMonths(v, mode === "days" ? dir : 12 * dir));
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative w-full min-w-0">
       <button
+        ref={trigger}
         id={id}
         type="button"
         disabled={disabled}
@@ -131,11 +190,13 @@ export function DatePicker({
         <CalendarDays className="size-4 shrink-0 text-slate-500" aria-hidden />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={pop}
           role="dialog"
           aria-label={t("Pick a date")}
-          className="absolute inset-x-0 z-40 mt-1.5 rounded-lg border border-slate-200 bg-surface p-2.5 shadow-lg ring-1 ring-black/5"
+          className="fixed z-[70] rounded-lg border border-slate-200 bg-surface p-2.5 text-left text-sm font-normal shadow-lg ring-1 ring-black/5"
+          style={pos ? { top: pos.top, left: pos.left, width: pos.width } : { top: 0, left: 0, width: POP_MIN, visibility: "hidden" }}
         >
           <div className="mb-2 flex items-center justify-between">
             <button
@@ -257,7 +318,8 @@ export function DatePicker({
               })}
             </p>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

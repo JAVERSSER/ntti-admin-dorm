@@ -5,6 +5,7 @@ import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { DatePicker } from "@/components/ui/date-picker";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { useAction } from "@/components/ui/use-action";
 import { SelectOrType } from "@/components/ui/select-or-type";
@@ -29,6 +30,7 @@ export function ExpenseFormButton({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [spentOn, setSpentOn] = useState(expense?.spent_on ?? today);
   const [forMonth, setForMonth] = useState(expense?.for_month.slice(0, 7) ?? defaultMonth);
   const { run, pending, fieldErrors, setFieldErrors } = useAction(saveExpense, { onSuccess: () => setOpen(false) });
   const formId = `expense-form-${expense?.id ?? "new"}`;
@@ -92,7 +94,8 @@ export function ExpenseFormButton({
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t("Date spent")} htmlFor={`${formId}-spent_on`} required error={fieldErrors.spent_on}>
-              <Input id={`${formId}-spent_on`} name="spent_on" type="date" defaultValue={expense?.spent_on ?? today} required />
+              <DatePicker id={`${formId}-spent_on`} value={spentOn} onChange={setSpentOn} invalid={!!fieldErrors.spent_on} />
+              <input type="hidden" name="spent_on" value={spentOn} />
             </Field>
             <Field label={t("For month")} htmlFor={`${formId}-for_month`} required error={fieldErrors.for_month} hint={t("The month this money is counted against")}>
               {/* Any month, past or future (e.g. next January). */}

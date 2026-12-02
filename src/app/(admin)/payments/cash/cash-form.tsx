@@ -7,6 +7,8 @@ import { cn } from "@/components/ui/cn";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { DatePicker } from "@/components/ui/date-picker";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { useAction } from "@/components/ui/use-action";
 import type { CashFormOptions } from "@/lib/cash-options";
 import { recordCashPayment, type CashRecorded } from "./actions";
@@ -136,14 +138,18 @@ export function RecordCashButton({ options, variant = "secondary", className }: 
           </fieldset>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t("Paying for")} htmlFor={`${formId}-month`} required error={fieldErrors.for_month}>
-              <Select id={`${formId}-month`} name="for_month" value={month} onChange={(e) => setMonth(e.target.value)} required>
-                {options.months.map((m) => (
-                  <option key={m.value} value={m.value}>{t.date(m.label)}</option>
-                ))}
-              </Select>
+              {/* options.months is one unbroken run (newest first), so its ends are the picker's limits. */}
+              <MonthPicker
+                value={month}
+                onChange={setMonth}
+                min={options.months[options.months.length - 1]?.value}
+                max={options.months[0]?.value}
+              />
+              <input type="hidden" id={`${formId}-month`} name="for_month" value={month} />
             </Field>
             <Field label={t("Date received")} htmlFor={`${formId}-date`} required error={fieldErrors.received_on}>
-              <Input id={`${formId}-date`} name="received_on" type="date" min={options.minDate} max={options.today} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} required />
+              <DatePicker id={`${formId}-date`} min={options.minDate} max={options.today} value={receivedOn} onChange={setReceivedOn} invalid={!!fieldErrors.received_on} />
+              <input type="hidden" name="received_on" value={receivedOn} />
             </Field>
           </div>
           {chosenMonth && (
