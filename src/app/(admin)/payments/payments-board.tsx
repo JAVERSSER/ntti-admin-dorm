@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Wallet, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,7 +10,6 @@ import { cn } from "@/components/ui/cn";
 import { PaymentDetail, SubmissionCard } from "./submission-card";
 import { formatNumber } from "@/lib/format";
 import { nameKey } from "@/lib/match";
-import { formatUsd } from "@/lib/money";
 import type { PaymentSubmission, SubmissionStatus } from "@/lib/types";
 import { useT } from "@/i18n/client";
 
@@ -93,7 +92,6 @@ export function PaymentsBoard({
   const [defaultTab, setDefaultTab] = useState<{ key: string; tab: Tab }>(() => ({ key: filterKey, tab: counts.pending ? "pending" : "approved" }));
   if (defaultTab.key !== filterKey) setDefaultTab({ key: filterKey, tab: counts.pending ? "pending" : "approved" });
   const tab: Tab = tabFromParam(statusParam) ?? (defaultTab.key === filterKey ? defaultTab.tab : counts.pending ? "pending" : "approved");
-  const collected = useMemo(() => rows.reduce((sum, r) => sum + r.paid, 0), [rows]);
 
   // Paid twice: the same student (room + name) has 2+ payments with money received for one month
   // (approved, or a PayWay payment waiting review because the amount differed).
@@ -151,7 +149,10 @@ export function PaymentsBoard({
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Search, month and room filters sit at the top, above the totals they filter. Built on the server page (with a key there, so React does not warn in Card). */}
+      <Card className="mb-4 sm:mb-6 [&>*]:border-b-0">{toolbar}</Card>
+
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-6 sm:gap-3 lg:grid-cols-3">
         <StatCard label={t("Approved")} value={formatNumber(counts.approved)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" hint={periodLabel} onClick={() => go({ status: "approved" })} selected={tab === "approved"} />
         <StatCard
           label={t("Waiting review")}
@@ -164,7 +165,6 @@ export function PaymentsBoard({
           selected={tab === "pending"}
         />
         <StatCard label={t("Rejected")} value={formatNumber(counts.rejected)} icon={<XCircle className="h-5 w-5" />} accent="red" hint={periodLabel} onClick={() => go({ status: "rejected" })} selected={tab === "rejected"} />
-        <StatCard label={t("Collected")} value={formatUsd(collected)} icon={<Wallet className="h-5 w-5" />} accent="blue" hint={filtered ? t("Matching the filters") : t("Approved payments · {period}", { period: periodLabel })} />
       </div>
 
       {duplicates.people.length > 0 && (
@@ -184,9 +184,6 @@ export function PaymentsBoard({
       )}
 
       <Card>
-        {/* Built on the server page (with a key there, so React does not warn in Card). */}
-        {toolbar}
-
         {shown.length === 0 ? (
           !filtered ? (
             <EmptyState title={t(EMPTY[tab].title)} description={t(EMPTY[tab].description, { period: periodLabel })} />
@@ -194,7 +191,7 @@ export function PaymentsBoard({
             <EmptyState title={t("No payments found")} description={t("Try another tab or month, or clear the filters.")} />
           )
         ) : (
-          <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-4 sm:p-4 lg:grid-cols-4 xl:grid-cols-6">
             {shown.map((r, i) => (
               <SubmissionCard key={r.id} row={r} duplicate={duplicates.ids.has(r.id)} onOpen={() => openAt((page - 1) * PAGE_SIZE + i)} />
             ))}

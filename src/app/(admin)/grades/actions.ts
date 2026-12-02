@@ -5,7 +5,7 @@ import { z } from "zod";
 import { assertAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
-import { moveRow, nextSortOrder } from "@/lib/list-order";
+import { nextSortOrder } from "@/lib/list-order";
 import { gradeSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
 
@@ -31,17 +31,6 @@ export async function setGradeActive(id: string, active: boolean): Promise<Actio
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/setup");
     return { ok: true, message: active ? "Grade shown on the payment form." : "Grade hidden from the payment form." };
-  });
-}
-
-/** Move a grade one place up or down in the list order. */
-export async function moveGrade(id: string, direction: "up" | "down"): Promise<ActionResult> {
-  return runAction(async () => {
-    await assertAdmin();
-    const supabase = await createClient();
-    await moveRow(supabase, "grades", z.uuid().parse(id), z.enum(["up", "down"]).parse(direction));
-    revalidatePath("/setup");
-    return { ok: true };
   });
 }
 

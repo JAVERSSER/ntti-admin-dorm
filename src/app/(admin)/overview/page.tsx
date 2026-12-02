@@ -135,11 +135,11 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   return (
     <>
       <PageHeader title={t("Overview")} description={t("Who has paid for {period}, by room.", { period: monthLabel })} actions={
-          <div className="flex flex-wrap justify-end gap-2">
+          <>
             <ExportUnpaidButton month={month} />
             <ExportUnpaidExcelButton month={month} />
             <RefreshButton />
-          </div>
+          </>
         }
       />
       {error && <ErrorNotice message={error.message} />}
@@ -159,7 +159,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
       ) : (
         <>
           {/* The big picture: one bar, three numbers that always add up to everyone. */}
-          <Card className="mb-4 p-5">
+          <Card className="mb-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-lg font-semibold text-slate-900">
                 {t("{paid} of {total} people paid", { paid: formatNumber(s.paid), total: formatNumber(total) })}
@@ -172,9 +172,8 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
               <div className="bg-rose-400" style={{ width: `${(s.unpaid / total) * 100}%` }} />
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:mt-5 sm:grid-cols-3 sm:gap-3">
               <PeopleBox
-                href={residentsLink("&pay=paid")}
                 tone="blue"
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 label={t("Paid")}
@@ -182,7 +181,6 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
                 hint={t("{amount} collected", { amount: formatUsd(s.collected) })}
               />
               <PeopleBox
-                href={`/payments?status=pending&month=${month}`}
                 tone="amber"
                 icon={<Clock className="h-5 w-5" />}
                 label={t("Waiting review")}
@@ -190,7 +188,6 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
                 hint={s.toReview ? t("Approve or reject these") : t("Nothing to review")}
               />
               <PeopleBox
-                href={residentsLink("&pay=owing")}
                 tone="rose"
                 icon={<UserX className="h-5 w-5" />}
                 label={t("Not paid")}
@@ -213,21 +210,22 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
 
           {/* Rooms: problems first. */}
           <Card className="mb-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
               <h2 className="text-sm font-semibold text-slate-900">{t("Rooms")}</h2>
               <p className="text-xs text-slate-500">
                 {t("{done} of {total} rooms fully paid", { done: roomsDone, total: rooms.length })}
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {/* Phones: two rooms per row. */}
+            <div className="grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4 lg:grid-cols-3 xl:grid-cols-4">
               {rooms.map((r) => (
-                <RoomCard key={r.room} r={r} fee={fee} href={residentsLink(`&room=${encodeURIComponent(r.room)}${r.unpaid ? "&pay=owing" : ""}`)} t={t} />
+                <RoomCard key={r.room} r={r} fee={fee} href={residentsLink(`&q=${encodeURIComponent(r.room)}${r.unpaid ? "&pay=owing" : ""}`)} t={t} />
               ))}
             </div>
           </Card>
 
           {/* Compare every month. */}
-          <Card className="p-5">
+          <Card className="p-4 sm:p-5">
             <h2 className="text-sm font-semibold text-slate-900">{t("Last {n} months", { n: perMonth.length })}</h2>
             <ul className="mt-3 space-y-2">
               {perMonth.map((m) => {
@@ -262,17 +260,17 @@ const TONES = {
   rose: "bg-rose-50 text-rose-600 dark:text-rose-400",
 };
 
-function PeopleBox({ href, tone, icon, label, count, hint }: { href: string; tone: keyof typeof TONES; icon: ReactNode; label: string; count: number; hint: string }) {
+/** A number box only: not a link, so it cannot be clicked. */
+function PeopleBox({ tone, icon, label, count, hint }: { tone: keyof typeof TONES; icon: ReactNode; label: string; count: number; hint: string }) {
   return (
-    <Link href={href} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md">
-      <div className={cn("shrink-0 rounded-lg p-2", TONES[tone])}>{icon}</div>
+    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-surface px-3 py-2.5 shadow-sm sm:p-4">
+      <div className={cn("shrink-0 rounded-lg p-1.5 sm:p-2", TONES[tone])}>{icon}</div>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium text-slate-500">{label}</p>
-        <p className="text-2xl font-semibold tabular-nums leading-tight text-slate-900">{formatNumber(count)}</p>
+        <p className="text-xl font-semibold tabular-nums leading-tight text-slate-900 sm:text-2xl">{formatNumber(count)}</p>
         <p className="truncate text-xs text-slate-500">{hint}</p>
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600" />
-    </Link>
+    </div>
   );
 }
 
@@ -286,8 +284,8 @@ function RoomCard({ r, fee, href, t }: { r: RoomStats; fee: number | null; href:
   const tone = r.unpaid ? "unpaid" : r.pending ? "pending" : "done";
   const shownNames = r.unpaidNames.slice(0, 3);
   return (
-    <Link href={href} className={cn("flex flex-col rounded-xl border border-t-4 border-slate-200 bg-surface p-4 shadow-sm transition hover:shadow-md", ROOM_TONE[tone])}>
-      <div className="flex items-baseline justify-between gap-2">
+    <Link href={href} className={cn("flex min-w-0 flex-col rounded-xl border border-t-4 border-slate-200 bg-surface p-3 shadow-sm transition hover:shadow-md sm:p-4", ROOM_TONE[tone])}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <p className="text-base font-semibold text-slate-900">{r.room}</p>
         <p className="text-sm font-semibold tabular-nums text-slate-700">
           {r.paid}/{r.total} <span className="text-xs font-normal text-slate-500">{t("paid")}</span>
@@ -299,12 +297,12 @@ function RoomCard({ r, fee, href, t }: { r: RoomStats; fee: number | null; href:
         <div className="bg-rose-400" style={{ width: `${(r.unpaid / r.total) * 100}%` }} />
       </div>
       {tone === "done" ? (
-        <p className="mt-3 text-xs font-medium text-blue-700 dark:text-blue-400">{t("Everyone has paid")}</p>
+        <p className="mt-2 text-xs font-medium text-blue-700 sm:mt-3 dark:text-blue-400">{t("Everyone has paid")}</p>
       ) : (
-        <div className="mt-3 space-y-1 text-xs">
+        <div className="mt-2 space-y-1 text-xs sm:mt-3">
           {fee && r.owed > 0 ? <p className="font-semibold text-rose-700 dark:text-rose-400">{t("{amount} still owed", { amount: formatUsd(r.owed) })}</p> : null}
           {shownNames.length > 0 && (
-            <p className="text-slate-600">
+            <p className="line-clamp-2 text-slate-600 sm:line-clamp-none">
               {t("Not paid")}: {shownNames.join(", ")}
               {r.unpaidNames.length > shownNames.length && ` ${t("+{n} more", { n: r.unpaidNames.length - shownNames.length })}`}
             </p>

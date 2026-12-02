@@ -72,10 +72,11 @@ export function addMonthlySummarySheet(
   payments: SummaryPayment[],
   residents: SummaryResident[],
   fee: number | null,
-  name = "Monthly summary",
+  { name = "Monthly summary", year }: { name?: string; year?: string } = {},
 ) {
   const { months } = monthlySummary(expenses, payments, residents, fee);
-  const rows = [...months]
+  const rows = months
+    .filter((r) => !year || r.month.startsWith(`${year}-`))
     .reverse()
     .map((r) => [formatMonth(`${r.month}-01`), r.residents, fee ? r.due : null, r.paidCount, r.notPaidCount, r.collected, fee ? r.owed : null, r.spent, r.remaining]);
 
@@ -95,7 +96,50 @@ export function addMonthlySummarySheet(
     ],
     rows,
   );
-  if (rows.length) addTotalRow(ws, 1, [2, 3, 6, 7, 8, 9]) // not Students paid / not paid (4, 5): counts per month do not add up.getCell(1).value = "All months";
+  // Not Students paid / not paid (4, 5): counts per month do not add up.
+  if (rows.length) addTotalRow(ws, 1, [2, 3, 6, 7, 8, 9]).getCell(1).value = year ? `${year} total` : "All months";
+  else ws.addRow(["No payments or expenses yet"]);
+  return ws;
+}
+
+/**
+ * "By year" sheet: one row per year (oldest first) with total due, collected, still owed, spent and remaining,
+ * like "All years" on the Monthly summary page. Student counts are per month, so they are left out.
+ */
+export function addYearlySummarySheet(
+  wb: ExcelJS.Workbook,
+  expenses: Pick<DormExpense, "for_month" | "amount">[],
+  payments: SummaryPayment[],
+  residents: SummaryResident[],
+  fee: number | null,
+  name = "By year",
+) {
+  const { months } = monthlySummary(expenses, payments, residents, fee);
+  const byYear = new Map<string, { months: number; due: number; collected: number; owed: number; spent: number; remaining: number }>();
+  for (const m of months) {
+    const y = m.month.slice(0, 4);
+    const a = byYear.get(y) ?? { months: 0, due: 0, collected: 0, owed: 0, spent: 0, remaining: 0 };
+    byYear.set(y, { months: a.months + 1, due: a.due + m.due, collected: a.collected + m.collected, owed: a.owed + m.owed, spent: a.spent + m.spent, remaining: a.remaining + m.remaining });
+  }
+  const rows = [...byYear]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([y, s]) => [y, s.months, fee ? s.due : null, s.collected, fee ? s.owed : null, s.spent, s.remaining]);
+
+  const ws = addTable(
+    wb,
+    name,
+    [
+      { header: "Year", width: 12 },
+      { header: "Months", width: 10 },
+      { header: "Total due", width: 16, money: true },
+      { header: "Collected", width: 16, money: true },
+      { header: "Still owed", width: 16, money: true },
+      { header: "Spent", width: 16, money: true },
+      { header: "Remaining", width: 16, money: true },
+    ],
+    rows,
+  );
+  if (rows.length) addTotalRow(ws, 1, [2, 3, 4, 5, 6, 7]).getCell(1).value = "All years";
   else ws.addRow(["No payments or expenses yet"]);
   return ws;
 }

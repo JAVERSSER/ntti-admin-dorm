@@ -5,7 +5,7 @@ import { z } from "zod";
 import { assertAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
-import { moveRow, nextSortOrder } from "@/lib/list-order";
+import { nextSortOrder } from "@/lib/list-order";
 import { degreeSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
 
@@ -33,18 +33,6 @@ export async function setDegreeActive(id: string, active: boolean): Promise<Acti
     revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true, message: active ? "Degree shown on the resident form." : "Degree hidden from the resident form." };
-  });
-}
-
-/** Move a degree one place up or down in the list order. */
-export async function moveDegree(id: string, direction: "up" | "down"): Promise<ActionResult> {
-  return runAction(async () => {
-    await assertAdmin();
-    const supabase = await createClient();
-    await moveRow(supabase, "degrees", z.uuid().parse(id), z.enum(["up", "down"]).parse(direction));
-    revalidatePath("/setup");
-    revalidatePath("/residents");
-    return { ok: true };
   });
 }
 

@@ -6,8 +6,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState, ErrorNotice } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { DegreeFormButton } from "./degree-form";
-import { moveDegree, setDegreeActive, deleteDegree } from "./actions";
-import { MoveButtons } from "@/components/ui/move-buttons";
+import { setDegreeActive, deleteDegree } from "./actions";
 import type { Degree } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { residentCounts } from "@/lib/resident-counts";
@@ -35,8 +34,8 @@ export async function DegreesSection() {
         ) : (
           <SortableTable
             columns={[
-              { label: t("Order"), sortable: true, width: "8rem", noClip: true },
-              { label: t("Degree"), sortable: true, cellClassName: "font-semibold text-slate-900" },
+              { label: t("Order"), sortable: true, width: "5rem", noClip: true },
+              { label: t("Degree"), sortable: true, title: true, cellClassName: "font-semibold text-slate-900" },
               { label: t("Total students"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
               { label: t("Status"), sortable: true, width: "7rem" },
               { label: t("Actions"), width: "12rem", noClip: true, className: "text-right" },
@@ -45,7 +44,7 @@ export async function DegreesSection() {
               key: d.id,
               values: [i, d.name, total(d.name), d.is_active],
               cells: [
-                <MoveButtons key="o" position={i + 1} first={i === 0} last={i === rows.length - 1} onMove={moveDegree.bind(null, d.id)} />,
+                <span key="o" className="tabular-nums text-slate-500">{i + 1}</span>,
                 d.name,
                 total(d.name),
                 <StatusBadge key="s" status={d.is_active ? "active" : "inactive"} />,

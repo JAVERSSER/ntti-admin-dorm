@@ -81,7 +81,7 @@ export function NavigationWatch() {
       const url = new URL(a.href);
       if (url.origin !== window.location.origin) return;
       // API routes and file downloads (Excel / PDF exports, the sample file) are not pages.
-      if (/^\/api\/|\/(export|export-excel|print|sample|unpaid|unpaid-excel)$/.test(url.pathname)) return;
+      if (/^\/api\/|\/(export|export-excel|print|sample|slip|unpaid|unpaid-excel)$/.test(url.pathname)) return;
       startNavigation(url.href);
     };
     document.addEventListener("click", onClick);

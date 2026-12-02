@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cn } from "./cn";
 import { useT } from "@/i18n/client";
 import { MIN_WIDTH, tableMinWidth } from "./table-width";
+import { PAGE_SIZE } from "./page-size";
 
 export type SortValue = string | number | boolean | null | undefined;
 
@@ -22,6 +23,8 @@ export type SortColumn = {
   noClip?: boolean;
   /** Show the row's place in the list (1, 2, 3…) instead of its cell, so the numbers stay in order after sorting. */
   rowNumber?: boolean;
+  /** Phones: this column is the card's title (by default the first column). */
+  title?: boolean;
 };
 
 export type SortRow = {
@@ -33,6 +36,15 @@ export type SortRow = {
 };
 
 // "A2" before "A10"; Khmer and Latin names sort the way people expect.
+/** A totals line under the table: `label` on the left, `value` under the `footerColumn` column. */
+export type FooterRow = {
+  key: string;
+  label: ReactNode;
+  value: ReactNode;
+  /** The grand total: bolder, with a line above it. */
+  strong?: boolean;
+};
+
 const collator = new Intl.Collator(["km", "en"], { numeric: true, sensitivity: "base" });
 const isEmpty = (v: SortValue) => v == null || v === "";
 
@@ -61,12 +73,50 @@ function fullTextTooltip(e: ReactMouseEvent<HTMLElement>, fallback = "") {
  * Widths are not saved: reloading the page shows the default widths again.
  * By default (`fit`) the columns always fit the box: text too long for its column ends
  * in "…" and the full text shows on hover. Give button columns a `width` and `noClip`.
+ *
+ * Phones (under 640px): no table but one card per row, so nothing scrolls sideways.
+ * The first column is the card's title, the others are label / value pairs two per line,
+ * and a last column that is not sortable and has `noClip` (the Actions buttons) sits beside
+ * the title (under it when there is no room).
+ * Sorting is a "Sort" dropdown above the cards. Long lists show PAGE_SIZE cards, then "Show more".
  */
-export function SortableTable({ columns, rows, fit = true }: { columns: SortColumn[]; rows: SortRow[]; fit?: boolean }) {
+export function SortableTable({
+  columns,
+  rows,
+  fit = true,
+  pageSize,
+  pageKey,
+  cards = true,
+  footer,
+  footerColumn,
+}: {
+  columns: SortColumn[];
+  rows: SortRow[];
+  fit?: boolean;
+  /** Table (sm and up): show this many rows, then "Show more". Leave out to show every row. Sorting still covers all rows. */
+  pageSize?: number;
+  /** With `pageSize`: when this changes (e.g. a new filter), the table goes back to the first rows. The sort is kept. */
+  pageKey?: string;
+  /** Phones: the built-in card list. Turn off when the page draws its own phone layout. */
+  cards?: boolean;
+  /** Totals lines under the rows (not sorted; they cover every row, also the ones behind "Show more"). */
+  footer?: FooterRow[];
+  /** With `footer`: the column the values sit under (e.g. Amount). */
+  footerColumn?: number;
+}) {
   const t = useT();
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   /** Column widths in percent after the user drags an edge; null = automatic widths. */
   const [widths, setWidths] = useState<number[] | null>(null);
+  /** Phones: how many cards are shown. */
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  /** Table: how many rows are shown (with `pageSize`). */
+  const [tableLimit, setTableLimit] = useState(pageSize ?? Infinity);
+  const [seenPageKey, setSeenPageKey] = useState(pageKey);
+  if (pageKey !== seenPageKey) {
+    setSeenPageKey(pageKey);
+    setTableLimit(pageSize ?? Infinity);
+  }
   const headRefs = useRef<(HTMLTableCellElement | null)[]>([]);
   const tableRef = useRef<HTMLTableElement | null>(null);
 
@@ -129,8 +179,95 @@ export function SortableTable({ columns, rows, fit = true }: { columns: SortColu
   const fixed = widths !== null;
   const fitted = fit || fixed;
 
+  // Phone cards: which column is the title, the row number and the buttons.
+  const last = columns.length - 1;
+  const actionsCol = last >= 0 && !columns[last].sortable && columns[last].noClip ? last : -1;
+  const numberCol = columns.findIndex((c) => c.rowNumber);
+  const marked = columns.findIndex((c) => c.title);
+  const titleCol = marked >= 0 ? marked : columns.findIndex((c, i) => !c.rowNumber && i !== actionsCol);
+  const detailCols = columns.map((_, i) => i).filter((i) => i !== titleCol && i !== actionsCol && i !== numberCol);
+  const sortChoices = columns.flatMap((c, i) => (c.sortable && typeof c.label === "string" ? [{ i, label: c.label }] : []));
+
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* Phones: one card per row. */}
+    {cards && (
+    <div className="sm:hidden">
+      {sortChoices.length > 0 && rows.length > 1 && (
+        <div className="flex items-center justify-end gap-2 border-b border-slate-100 px-4 py-2">
+          <label className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
+            {t("Sort")}
+            <select
+              value={sort ? `${sort.col}:${sort.dir}` : ""}
+              onChange={(e) => {
+                const [col, dir] = e.target.value.split(":").map(Number);
+                setSort(e.target.value ? { col, dir: dir === -1 ? -1 : 1 } : null);
+              }}
+              className="h-9 min-w-0 rounded-lg border border-slate-300 bg-surface px-2 text-slate-700"
+            >
+              <option value="">{t("Original order")}</option>
+              {sortChoices.map(({ i, label }) => (
+                <Fragment key={i}>
+                  <option value={`${i}:1`}>{label} ↑</option>
+                  <option value={`${i}:-1`}>{label} ↓</option>
+                </Fragment>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      <ul className="divide-y divide-slate-100 bg-surface">
+        {sorted.slice(0, limit).map((r, rowIndex) => (
+          <li key={r.key} className="px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <div className="min-w-0 font-medium text-slate-900 [overflow-wrap:anywhere]">
+                {numberCol >= 0 && <span className="mr-1.5 tabular-nums text-slate-400">{rowIndex + 1}.</span>}
+                {titleCol >= 0 && r.cells[titleCol]}
+              </div>
+              {actionsCol >= 0 && <div className="-my-1 ml-auto flex justify-end">{r.cells[actionsCol]}</div>}
+            </div>
+            {detailCols.length > 0 && (
+              <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {detailCols.map((i) => (
+                  <div key={i} className="min-w-0">
+                    <dt className="truncate text-[11px] text-slate-500">{columns[i].label}</dt>
+                    <dd className="text-sm text-slate-700 [overflow-wrap:anywhere]">{r.cells[i]}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        ))}
+      </ul>
+      {footer && footer.length > 0 && (
+        <dl className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-sm">
+          {footer.map((f) => (
+            <div
+              key={f.key}
+              className={cn("flex items-baseline justify-between gap-3 py-1", f.strong ? "mt-1 border-t border-slate-200 pt-2 font-semibold text-slate-900" : "text-slate-600")}
+            >
+              <dt className="min-w-0 [overflow-wrap:anywhere]">{f.label}</dt>
+              <dd className="shrink-0 tabular-nums">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {sorted.length > limit && (
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+          <span>{t("Showing {from}–{to} of {total}", { from: 1, to: limit, total: sorted.length })}</span>
+          <button
+            type="button"
+            onClick={() => setLimit((n) => n + PAGE_SIZE)}
+            className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {t("Show {n} more", { n: Math.min(PAGE_SIZE, sorted.length - limit) })}
+          </button>
+        </div>
+      )}
+    </div>
+    )}
+
+    <div className={cn("overflow-x-auto", cards ? "hidden sm:block" : "block")}>
       <table
         ref={tableRef}
         className={cn("divide-y divide-slate-200 text-sm", fitted ? "w-full table-fixed" : "min-w-full")}
@@ -202,7 +339,7 @@ export function SortableTable({ columns, rows, fit = true }: { columns: SortColu
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-surface">
-          {sorted.map((r, rowIndex) => (
+          {sorted.slice(0, tableLimit).map((r, rowIndex) => (
             <tr key={r.key} className="hover:bg-slate-50/70">
               {r.cells.map((cell, i) => {
                 const clip = fitted && !columns[i]?.noClip;
@@ -225,7 +362,35 @@ export function SortableTable({ columns, rows, fit = true }: { columns: SortColu
             </tr>
           ))}
         </tbody>
+        {footer && footer.length > 0 && footerColumn !== undefined && (
+          <tfoot className="border-t-2 border-slate-200 bg-slate-50">
+            {footer.map((f) => (
+              <tr key={f.key} className={cn(f.strong ? "border-t border-slate-200 font-semibold text-slate-900" : "text-slate-600")}>
+                {footerColumn > 0 && (
+                  <td colSpan={footerColumn} className="truncate px-4 py-2.5 text-right">
+                    {f.label}
+                  </td>
+                )}
+                <td className={cn("px-4 py-2.5 whitespace-nowrap tabular-nums", columns[footerColumn]?.className)}>{f.value}</td>
+                {footerColumn < columns.length - 1 && <td colSpan={columns.length - 1 - footerColumn} />}
+              </tr>
+            ))}
+          </tfoot>
+        )}
       </table>
+      {sorted.length > tableLimit && pageSize && (
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+          <span>{t("Showing {from}–{to} of {total}", { from: 1, to: tableLimit, total: sorted.length })}</span>
+          <button
+            type="button"
+            onClick={() => setTableLimit((n) => n + pageSize)}
+            className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {t("Show {n} more", { n: Math.min(pageSize, sorted.length - tableLimit) })}
+          </button>
+        </div>
+      )}
     </div>
+    </>
   );
 }

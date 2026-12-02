@@ -22,8 +22,23 @@ export type SummaryRow = { key: string; values: (string | number)[]; cells: Reac
  * like the expense list, and drag the edge of a header to resize a column (double-click it to reset). The header and the All months footer stay in view while the months scroll.
  * Each column starts as wide as its content (numbers never cut, header labels wrap), filling the box;
  * after a drag the widths are fixed and a number too long for its column ends in "…".
+ * Phones (under 640px): one card per month instead (no sideways scrolling), with the
+ * All months totals (`footerCells`, one per column) as the first card.
  */
-export function SummaryTable({ columns, rows, footer, maxHeight }: { columns: SummaryColumn[]; rows: SummaryRow[]; footer: ReactNode; maxHeight: string }) {
+export function SummaryTable({
+  columns,
+  rows,
+  footer,
+  footerCells,
+  maxHeight,
+}: {
+  columns: SummaryColumn[];
+  rows: SummaryRow[];
+  footer: ReactNode;
+  footerCells?: ReactNode[];
+  /** Height limit (rows scroll inside); none = as tall as its rows. */
+  maxHeight?: string;
+}) {
   const t = useT();
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   /** Column widths in percent after the user drags an edge; null = sized to the content. Not saved. */
@@ -82,8 +97,30 @@ export function SummaryTable({ columns, rows, footer, maxHeight }: { columns: Su
 
   const fixed = widths !== null;
 
+  /** A phone card: the first cell as the title, the others as label / value pairs, two per line. */
+  const phoneCard = (key: string, cells: ReactNode[], className?: string, cellClassNames?: (string | undefined)[]) => (
+    <li key={key} className={cn("px-4 py-3", className)}>
+      <div className="font-semibold text-slate-900">{cells[0]}</div>
+      <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
+        {cells.slice(1).map((cell, j) => (
+          <div key={j} className="min-w-0">
+            <dt className="text-[11px] uppercase tracking-wide text-slate-500">{columns[j + 1]?.label}</dt>
+            <dd className={cn("text-sm text-slate-700 [overflow-wrap:anywhere]", cellClassNames?.[j + 1])}>{cell}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  );
+
   return (
-    <div className={cn("mt-3 overflow-auto", maxHeight)}>
+    <>
+    <div className={cn("overflow-auto sm:hidden", maxHeight)}>
+      <ul className="divide-y divide-slate-100">
+        {footerCells && phoneCard("all", footerCells, "bg-slate-50")}
+        {rows.map((r) => phoneCard(r.key, r.cells, r.className, r.cellClassNames))}
+      </ul>
+    </div>
+    <div className={cn("hidden overflow-auto sm:block", maxHeight)}>
       <table
         ref={tableRef}
         className={cn("w-full divide-y divide-slate-200 text-sm", fixed && "table-fixed")}
@@ -167,5 +204,6 @@ export function SummaryTable({ columns, rows, footer, maxHeight }: { columns: Su
         {footer}
       </table>
     </div>
+    </>
   );
 }

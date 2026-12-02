@@ -1,18 +1,18 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CheckCircle2, Clock, Coins, LogIn, LogOut, Trash2, UserX, Users } from "lucide-react";
-import { formatDate, formatNumber } from "@/lib/format";
+import { CheckCircle2, Clock, LogIn, LogOut, Trash2, UserX } from "lucide-react";
+import { formatDate } from "@/lib/format";
 import { nameKey, type PayState } from "@/lib/match";
 import { formatUsd } from "@/lib/money";
 import { Card } from "@/components/ui/card";
 import { FilterBar } from "@/components/ui/filter-bar";
-import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PAGE_SIZE } from "@/components/ui/page-size";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { ResidentFormButton, type ResidentFormOptions } from "./resident-form";
 import { deleteResident, setResidentActive } from "./actions";
@@ -40,22 +40,6 @@ const PAY_FILTERS = [
 ] as const;
 type PayFilter = (typeof PAY_FILTERS)[number]["value"] | "";
 
-/** Case-insensitive match, like the counts on the Schools / Degrees / Majors / Grades pages. */
-function same(value: string | null, filter: string): boolean {
-  return (value ?? "").trim().toLowerCase() === filter.trim().toLowerCase();
-}
-
-/** The dropdown filters, in order, and the resident field each one reads. */
-const FACETS = ["room", "school", "degree", "major", "grade"] as const;
-type Facet = (typeof FACETS)[number];
-const FACET_VALUE: Record<Facet, (r: ResidentRow) => string | null> = {
-  room: (r) => r.room,
-  school: (r) => r.institution,
-  degree: (r) => r.degree,
-  major: (r) => r.major,
-  grade: (r) => r.grade,
-};
-
 function payMatches(r: ResidentRow, pay: PayFilter): boolean {
   if (pay === "notpaid") return r.state === "unpaid";
   if (pay === "owing") return r.state === "unpaid" || r.state === "rejected";
@@ -82,27 +66,12 @@ export type ResidentRow = DormResident & {
 export function ResidentsBoard({
   rows,
   periodLabel,
-  fee,
-  rooms,
-  schools,
-  grades,
-  degrees,
-  majors,
   formOptions,
-  monthSelect,
   notice,
 }: {
   rows: ResidentRow[];
   periodLabel: string;
-  /** Monthly fee from Settings; null when not set. */
-  fee: number | null;
-  rooms: string[];
-  schools: string[];
-  grades: string[];
-  degrees: string[];
-  majors: string[];
   formOptions: ResidentFormOptions;
-  monthSelect: ReactNode;
   /** Shown between the cards and the table. */
   notice?: ReactNode;
 }) {
@@ -111,31 +80,12 @@ export function ResidentsBoard({
   const pathname = usePathname();
   const payParam = params.get("pay") ?? "";
   const pay: PayFilter = PAY_FILTERS.some((f) => f.value === payParam) ? (payParam as PayFilter) : "";
-  const room = params.get("room") ?? "";
-  const school = params.get("school") ?? "";
-  const grade = params.get("grade") ?? "";
-  const degree = params.get("degree") ?? "";
-  const major = params.get("major") ?? "";
   const showMoved = params.get("show") === "moved";
   const qRaw = (params.get("q") ?? "").trim();
   const q = nameKey(qRaw);
 
   const active = useMemo(() => rows.filter((r) => r.is_active), [rows]);
   const moved = useMemo(() => rows.filter((r) => !r.is_active), [rows]);
-  const counts = useMemo(() => {
-    const c: Record<PayState, number> = { paid: 0, pending: 0, rejected: 0, unpaid: 0 };
-    for (const r of active) if (r.state) c[r.state] += 1;
-    return c;
-  }, [active]);
-  const money = useMemo(() => {
-    let paid = 0;
-    let remaining = 0;
-    for (const r of active) {
-      paid += r.paid;
-      remaining += r.remaining;
-    }
-    return { due: fee ? fee * active.length : 0, paid, remaining };
-  }, [active, fee]);
 
   // Rows in the current tab that match the search box (name, or room number).
   const base = useMemo(() => {
@@ -147,99 +97,71 @@ export function ResidentsBoard({
     });
   }, [active, moved, showMoved, q, qRaw, pay]);
 
-  const selected: Record<Facet, string> = { room, school, degree, major, grade };
+  const visible = base;
 
-  /** Does the row pass every dropdown, except the one named in `skip`? */
-  const passes = (r: ResidentRow, skip?: Facet) =>
-    FACETS.every((f) => f === skip || !selected[f] || (f === "room" ? r.room === selected[f] : same(FACET_VALUE[f](r), selected[f])));
-
-  const visible = base.filter((r) => passes(r));
-
-  /**
-   * Each dropdown lists only the values that still give results with the other
-   * filters applied (so picking a school narrows the majors), with how many residents.
-   */
-  const facetOptions = (f: Facet, values: string[]) => {
-    const n = new Map<string, number>();
-    for (const r of base) {
-      if (!passes(r, f)) continue;
-      const v = (FACET_VALUE[f](r) ?? "").trim();
-      if (!v) continue;
-      const k = f === "room" ? v : v.toLowerCase();
-      n.set(k, (n.get(k) ?? 0) + 1);
-    }
-    return values
-      .map((v) => ({ v, c: n.get(f === "room" ? v : v.trim().toLowerCase()) ?? 0 }))
-      .filter(({ v, c }) => c > 0 || (selected[f] && (f === "room" ? v === selected[f] : same(v, selected[f]))))
-      .map(({ v, c }) => ({ value: v, label: `${v} (${formatNumber(c)})` }));
-  };
-
-  // Update the address bar without asking the server for a new page.
+  // Update the address bar without asking the server for a new page. Replace, not push:
+  // Back (or a trackpad swipe) goes straight to the previous page, not through every filter clicked.
   function chooseView(next: PayFilter | "moved") {
     const sp = new URLSearchParams(params.toString());
     sp.delete("pay");
     sp.delete("show");
     if (next === "moved") sp.set("show", "moved");
     else if (next) sp.set("pay", next);
-    window.history.pushState(null, "", sp.size ? `${pathname}?${sp}` : pathname);
+    window.history.replaceState(null, "", sp.size ? `${pathname}?${sp}` : pathname);
   }
   const choosePay = (next: PayFilter) => chooseView(next);
 
   const onList = !showMoved;
+  // Overview's "Not paid" link uses "owing" (no payment or rejected); older links may say "notpaid".
+  const notPaidOn = onList && (pay === "owing" || pay === "notpaid");
+  const paidOn = onList && pay === "paid";
+  // Desktop only (1024px and up): on phones and tablets the search box gets the whole row.
+  const toggle = "hidden h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition lg:inline-flex";
+  const payButtons = (
+    <>
+      <button
+        type="button"
+        aria-pressed={paidOn}
+        onClick={() => choosePay(paidOn ? "" : "paid")}
+        className={cn(toggle, paidOn ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:text-emerald-300" : "border-slate-300 bg-surface text-slate-700 hover:bg-slate-50")}
+      >
+        <CheckCircle2 className="h-4 w-4" /> {t("Paid")}
+      </button>
+      <button
+        type="button"
+        aria-pressed={notPaidOn}
+        onClick={() => choosePay(notPaidOn ? "" : "owing")}
+        className={cn(toggle, notPaidOn ? "border-red-500 bg-red-50 text-red-700 dark:text-red-400" : "border-slate-300 bg-surface text-slate-700 hover:bg-slate-50")}
+      >
+        <UserX className="h-4 w-4" /> {t("Not paid")}
+      </button>
+    </>
+  );
   return (
     <>
-      <div className={"mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
-        <StatCard label={t("Residents")} value={formatNumber(active.length)} icon={<Users className="h-5 w-5" />} accent="blue" hint={periodLabel} onClick={() => choosePay("")} selected={onList && !pay} />
-        <StatCard label={t("Paid")} value={formatNumber(counts.paid)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" hint={t("{amount} collected", { amount: formatUsd(money.paid) })} onClick={() => choosePay("paid")} selected={onList && pay === "paid"} />
-        <StatCard
-          label={t("Not paid")}
-          value={formatNumber(counts.unpaid)}
-          icon={<UserX className="h-5 w-5" />}
-          accent="amber"
-          hint={counts.rejected ? t("+ {n} rejected, must pay again", { n: counts.rejected }) : t("No payment sent yet")}
-          onClick={() => choosePay("notpaid")}
-          selected={onList && pay === "notpaid"}
-        />
-        <StatCard
-          label={t("Total due")}
-          value={fee ? formatUsd(money.due) : "—"}
-          icon={<Coins className="h-5 w-5" />}
-          accent="slate"
-          hint={fee ? `${formatNumber(active.length)} × ${formatUsd(fee)} · ${t("{amount} remaining", { amount: formatUsd(money.remaining) })}` : t("Set the monthly fee in Settings")}
-        />
-      </div>
-
       {notice}
 
       <Card>
         <FilterBar
           local
           searchPlaceholder={t("Search name or room…")}
-          filters={[
-            { name: "room", label: t("Room"), options: facetOptions("room", rooms) },
-            { name: "school", label: t("School"), options: facetOptions("school", schools) },
-          ]}
-          moreFilters={[
-            { name: "degree", label: t("Degree"), options: facetOptions("degree", degrees) },
-            { name: "major", label: t("Major"), options: facetOptions("major", majors) },
-            { name: "grade", label: t("Grade"), options: facetOptions("grade", grades) },
-          ]}
-        >
-          {monthSelect}
-        </FilterBar>
+          actions={payButtons}
+        />
 
         {visible.length === 0 ? (
           <EmptyState title={t("No residents found")} description={t("Try another filter, or add residents.")} />
         ) : (
           <>
-          {/* Phones: one card per resident, like the payment cards. */}
-          <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 md:hidden">
-            {visible.map((r) => (
-              <ResidentCard key={r.id} r={r} periodLabel={periodLabel} formOptions={formOptions} />
-            ))}
-          </div>
+          {/* Phones: one card per resident, like the payment cards, 20 at a time.
+              New filters / search (a new address) start again from the first 20. */}
+          <PhoneResidents key={params.toString()} rows={visible} periodLabel={periodLabel} formOptions={formOptions} />
           <div className="hidden md:block">
+          {/* 50 rows at a time: every row has three action buttons, so hundreds at once make each filter click slow.
+              A new filter (a new address) starts again from the first rows. */}
           <SortableTable
+            pageSize={50}
+            pageKey={params.toString()}
+            cards={false}
             columns={[
               { label: t("Room"), sortable: true, width: "5.5rem", cellClassName: "font-semibold text-slate-900" },
               { label: t("Name"), sortable: true },
@@ -349,7 +271,38 @@ const CARD_TONE: Record<PayState | "moved", string> = {
   moved: "border-t-slate-300",
 };
 
-/** One resident on a phone: payment state on top, like a payment card, then who they are. */
+/**
+ * Phones and small tablets: the residents as cards, PAGE_SIZE at a time with "Show more",
+ * so a list of hundreds is not one very long page.
+ */
+function PhoneResidents({ rows, periodLabel, formOptions }: { rows: ResidentRow[]; periodLabel: string; formOptions: ResidentFormOptions }) {
+  const t = useT();
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const left = rows.length - limit;
+  return (
+    <div className="md:hidden">
+      <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 sm:gap-3">
+        {rows.slice(0, limit).map((r) => (
+          <ResidentCard key={r.id} r={r} periodLabel={periodLabel} formOptions={formOptions} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-3 text-xs text-slate-500">
+        <span>{t("Showing {from}–{to} of {total}", { from: 1, to: Math.min(limit, rows.length), total: rows.length })}</span>
+        {left > 0 && (
+          <button
+            type="button"
+            onClick={() => setLimit((n) => n + PAGE_SIZE)}
+            className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {t("Show {n} more", { n: Math.min(PAGE_SIZE, left) })}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One resident on a phone: payment state on top, like a payment card, then who they are. Compact, so more fit on screen. */
 function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodLabel: string; formOptions: ResidentFormOptions }) {
   const t = useT();
   const st = r.state ? STATES[r.state] : null;
@@ -357,19 +310,19 @@ function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodL
   const waiting = r.state === "pending";
   return (
     <div className={cn("flex flex-col overflow-hidden rounded-xl border border-t-4 border-slate-200 bg-surface shadow-sm", CARD_TONE[r.is_active ? (r.state ?? "unpaid") : "moved"])}>
-      <div className="flex items-start justify-between gap-3 p-4 pb-3">
+      <div className="flex items-start justify-between gap-3 px-3 pb-2 pt-2.5">
         <div className="min-w-0">
           <p className="truncate font-semibold text-slate-900">
             {r.full_name}
             {r.is_room_head && <Badge tone="purple" className="ml-1.5 align-middle">{t("Room head")}</Badge>}
           </p>
+          {/* Room, grade and school on one line; degree / major and phone on the next. */}
           <p className="truncate text-xs text-slate-600">
-            {t("Room {room}", { room: r.room })}
-            {r.grade && ` · ${r.grade}`}
+            {[t("Room {room}", { room: r.room }), r.grade, r.institution].filter(Boolean).join(" · ")}
           </p>
-          {r.phone && <p className="truncate text-xs tabular-nums text-slate-500">{r.phone}</p>}
-          {r.institution && <p className="truncate text-xs text-slate-500">{r.institution}</p>}
-          {(r.major || r.degree) && <p className="truncate text-xs text-slate-500">{[r.degree, r.major].filter(Boolean).join(" · ")}</p>}
+          {(r.major || r.degree || r.phone) && (
+            <p className="truncate text-xs text-slate-500">{[r.degree, r.major, r.phone].filter(Boolean).join(" · ")}</p>
+          )}
         </div>
         {r.is_active ? (
           <div className="flex shrink-0 flex-col items-end gap-1">
@@ -381,7 +334,7 @@ function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodL
       </div>
 
       {r.is_active && (
-        <div className={cn("mx-4 flex items-center justify-between gap-3 rounded-lg px-3 py-2.5", paid ? "bg-emerald-50 text-emerald-800 dark:text-emerald-300" : waiting ? "bg-amber-50 text-amber-800 dark:text-amber-300" : "bg-red-50 text-red-700 dark:text-red-400")}>
+        <div className={cn("mx-3 flex items-center justify-between gap-3 rounded-lg px-3 py-1.5", paid ? "bg-emerald-50 text-emerald-800 dark:text-emerald-300" : waiting ? "bg-amber-50 text-amber-800 dark:text-amber-300" : "bg-red-50 text-red-700 dark:text-red-400")}>
           <div className="flex min-w-0 items-center gap-2">
             {paid ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : waiting ? <Clock className="h-5 w-5 shrink-0" /> : <UserX className="h-5 w-5 shrink-0" />}
             <div className="min-w-0">
@@ -390,15 +343,15 @@ function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodL
             </div>
           </div>
           <div className="shrink-0 text-right tabular-nums">
-            <p className="text-lg font-bold leading-tight">{formatUsd(r.paid)}</p>
+            <p className="text-base font-bold leading-tight">{formatUsd(r.paid)}</p>
             {r.remaining > 0 && <p className="text-xs font-medium">{t("{amount} due", { amount: formatUsd(r.remaining) })}</p>}
           </div>
         </div>
       )}
 
-      {r.note && <p className="mx-4 mt-2 text-xs text-slate-500">{r.note}</p>}
+      {r.note && <p className="mx-3 mt-1.5 text-xs text-slate-500">{r.note}</p>}
 
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-1">
         <span className="text-[11px] text-slate-400">{t.date(formatDate(r.created_at))}</span>
         <ResidentActions r={r} formOptions={formOptions} />
       </div>

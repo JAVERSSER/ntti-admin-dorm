@@ -32,6 +32,15 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const sp = await searchParams;
   // Payments older than PAYMENT_RETENTION_MONTHS (60) are deleted automatically.
   after(() => cleanupOldPayments().catch(() => {}));
+  const supabase = await createClient();
+  // Started now, while the month is worked out below: none of these depend on it.
+  const others = Promise.all([
+    supabase.from("rooms").select("name").order("name"),
+    monthlyFee(supabase),
+    unconfirmedQrs(),
+    getCashFormOptions(supabase),
+    getT(),
+  ]);
   // "This month" from the payment schedule (during a month's extra days, still that month), and the month after it.
   const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
   const months = payPageMonths(payMonth, firstMonth);
@@ -40,9 +49,6 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const range = month === "all" ? null : monthRange(month);
   const room = one(sp.room);
   const q = sanitizeSearch(one(sp.q));
-
-  const supabase = await createClient();
-  const t = await getT();
 
   // Every status is loaded at once; the status tabs and paging then work in the browser.
   const oldest = `${months.at(-1)!.value}-01`;
@@ -55,28 +61,18 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
     return list;
   };
 
-  const [listRes, roomsRes, fee, unconfirmed, cashOptions] = await Promise.all([
+  const [listRes, [roomsRes, fee, unconfirmed, cashOptions, t]] = await Promise.all([
     // In pages of 1000: Supabase returns at most 1000 rows per request.
     fetchAll<PaymentSubmission>((from, to) => buildList().order("created_at", { ascending: false }).order("id").range(from, to), MAX_ROWS),
-    supabase.from("rooms").select("name").order("name"),
-    monthlyFee(supabase),
-    unconfirmedQrs(),
-    getCashFormOptions(supabase),
+    others,
   ]);
   const toCheck = unconfirmed.needsCheck.length;
   const data = (listRes.data ?? []) as PaymentSubmission[];
 
-  // Short-lived links so private screenshots can be shown in the browser.
-  const urls = new Map<string, string>();
-  const slipPaths = data.map((r) => r.slip_path).filter((p): p is string => Boolean(p));
-  if (slipPaths.length) {
-    const { data: signed } = await supabase.storage.from("payment-slips").createSignedUrls(slipPaths, 60 * 60);
-    for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
-  }
-
   const rows: BoardRow[] = data.map((r) => ({
     ...r,
-    imageUrl: r.slip_path ? (urls.get(r.slip_path) ?? null) : null,
+    // Private screenshots: ./slip signs each one only when the browser shows it (not all of them before the page can load).
+    imageUrl: r.slip_path ? `/payments/slip?p=${encodeURIComponent(r.slip_path)}` : null,
     forMonthLabel: t.date(formatMonth(r.for_month)),
     submittedAt: t.date(formatDateTime(r.created_at)),
     reviewedAtLabel: r.reviewed_at ? t.date(formatDateTime(r.reviewed_at)) : null,

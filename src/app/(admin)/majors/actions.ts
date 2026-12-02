@@ -5,7 +5,7 @@ import { z } from "zod";
 import { assertAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
-import { moveRow, nextSortOrder } from "@/lib/list-order";
+import { nextSortOrder } from "@/lib/list-order";
 import { majorSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
 
@@ -33,18 +33,6 @@ export async function setMajorActive(id: string, active: boolean): Promise<Actio
     revalidatePath("/setup");
     revalidatePath("/residents");
     return { ok: true, message: active ? "Major shown on the resident form." : "Major hidden from the resident form." };
-  });
-}
-
-/** Move a major one place up or down in the list order. */
-export async function moveMajor(id: string, direction: "up" | "down"): Promise<ActionResult> {
-  return runAction(async () => {
-    await assertAdmin();
-    const supabase = await createClient();
-    await moveRow(supabase, "majors", z.uuid().parse(id), z.enum(["up", "down"]).parse(direction));
-    revalidatePath("/setup");
-    revalidatePath("/residents");
-    return { ok: true };
   });
 }
 

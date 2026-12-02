@@ -8,7 +8,8 @@ const TEXT = {
   title: "បញ្ជីរាយនាមនិស្សិតមិនទាន់បង់ថ្លៃស្នាក់នៅ",
   month: "ប្រចាំខែ",
   year: "ឆ្នាំ",
-  cols: ["ល.រ", "ឈ្មោះនិស្សិត", "បន្ទប់", "សាលារៀន", "ស្ថានភាព"],
+  cols: ["ល.រ", "ឈ្មោះនិស្សិត", "សាលារៀន", "ស្ថានភាព"],
+  room: "បន្ទប់",
   unpaid: "មិនទាន់បង់",
   rejected: "បង់ខុស / ត្រូវបដិសេធ",
   total: "សរុប",
@@ -16,6 +17,9 @@ const TEXT = {
   printed: "កាលបរិច្ឆេទ",
   allPaid: "និស្សិតទាំងអស់បានបង់ប្រាក់រួចហើយ",
 };
+
+/** How many rooms go on one A4 page. */
+const ROOMS_PER_PAGE = 2;
 
 const KM_MONTHS = ["មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា", "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"];
 const KM_DIGITS = "០១២៣៤៥៦៧៨៩";
@@ -27,8 +31,7 @@ function esc(s: string): string {
 
 /**
  * Residents who have not paid for a month, on A4 pages ready for the browser's "Save as PDF",
- * to post in the residents' Telegram group. Also offers the same list as plain text to paste
- * straight into Telegram. Takes the Residents page's month and filters.
+ * to post in the residents' Telegram group. Takes the Residents page's month and filters.
  */
 export async function GET(req: NextRequest) {
   if (!(await getCurrentAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -42,35 +45,66 @@ export async function GET(req: NextRequest) {
   const [ty, tm, td] = todayLocal().split("-");
   const today = `${km(td)}/${km(tm)}/${km(ty)}`;
 
-  // Rooms with several people get one room cell spanning their rows, so the list reads room by room.
-  const roomSpan = new Map<string, number>();
-  for (const r of rows) roomSpan.set(r.room, (roomSpan.get(r.room) ?? 0) + 1);
-  const body = rows
-    .map((r, i) => {
-      const firstOfRoom = i === 0 || rows[i - 1].room !== r.room;
-      const rejected = r.rejected;
-      return `<tr${firstOfRoom && i > 0 ? ' class="new-room"' : ""}>
-  <td class="no">${km(i + 1)}</td>
-  <td class="name">${esc(r.full_name)}</td>
-  ${firstOfRoom ? `<td class="room" rowspan="${roomSpan.get(r.room)}">${esc(r.room)}</td>` : ""}
-  <td class="school">${esc(r.institution ?? "")}</td>
-  <td class="state${rejected ? " rejected" : ""}">${rejected ? TEXT.rejected : TEXT.unpaid}</td>
-</tr>`;
-    })
-    .join("\n");
+  // Group by room (rows already come sorted by room), then put a few rooms on each page.
+  const rooms: { room: string; people: typeof rows }[] = [];
+  for (const r of rows) {
+    const last = rooms[rooms.length - 1];
+    if (last && last.room === r.room) last.people.push(r);
+    else rooms.push({ room: r.room, people: [r] });
+  }
+  const pages: (typeof rooms)[] = [];
+  for (let i = 0; i < rooms.length; i += ROOMS_PER_PAGE) pages.push(rooms.slice(i, i + ROOMS_PER_PAGE));
 
-  // The same list as a Telegram message: one line per room.
-  const byRoom = new Map<string, string[]>();
-  for (const r of rows) (byRoom.get(r.room) ?? byRoom.set(r.room, []).get(r.room)!).push(r.full_name);
-  const message = [
-    `📢 ${TEXT.title}`,
-    monthLabel,
-    "",
-    ...[...byRoom].map(([name, people]) => `🏠 ${name}: ${people.join(", ")}`),
-    "",
-    `${TEXT.total}: ${km(rows.length)} ${TEXT.people}`,
-  ].join("\n");
-  const messageJson = JSON.stringify(message).replace(/</g, "\\u003c");
+  let no = 0;
+  const roomBlock = ({ room, people }: (typeof rooms)[number]) => `<div class="room-block">
+    <div class="room-head"><span class="muol">${TEXT.room}</span> <span class="room-name">${esc(room)}</span><span class="count">${km(people.length)} ${TEXT.people}</span></div>
+    <table>
+      <colgroup><col style="width:9%"><col style="width:41%"><col style="width:26%"><col style="width:24%"></colgroup>
+      <thead><tr>${TEXT.cols.map((c) => `<th class="muol">${c}</th>`).join("")}</tr></thead>
+      <tbody>
+${people
+  .map(
+    (r) => `<tr>
+  <td class="no">${km(++no)}</td>
+  <td class="name">${esc(r.full_name)}</td>
+  <td class="school">${esc(r.institution ?? "")}</td>
+  <td class="state${r.rejected ? " rejected" : ""}">${r.rejected ? TEXT.rejected : TEXT.unpaid}</td>
+</tr>`,
+  )
+  .join("\n")}
+      </tbody>
+    </table>
+  </div>`;
+
+  const header = `<div class="title">
+    <div class="muol">${TEXT.title}</div>
+    <div class="muol">${monthLabel}</div>
+  </div>`;
+  const pageCount = Math.max(pages.length, 1);
+  const pageFoot = (i: number) =>
+    `<div class="foot"><span>${TEXT.printed} ${today}</span><span>${km(i + 1)}/${km(pageCount)}</span></div>`;
+  const pagesHtml = pages.length
+    ? pages
+        .map(
+          (group, i) => `<section class="page">
+  ${header}
+  ${
+    i === 0
+      ? `<div class="summary"><span>${TEXT.total}: <b>${km(rows.length)}</b> ${TEXT.people} · ${km(rooms.length)} ${TEXT.room}</span></div>
+  <div class="note" id="note-out"></div>`
+      : ""
+  }
+  ${group.map(roomBlock).join("\n  ")}
+  ${pageFoot(i)}
+</section>`,
+        )
+        .join("\n")
+    : `<section class="page">
+  ${header}
+  <div class="note" id="note-out"></div>
+  <div class="empty">✅ ${TEXT.allPaid}</div>
+  ${pageFoot(0)}
+</section>`;
 
   const html = `<!DOCTYPE html>
 <html lang="km">
@@ -90,7 +124,7 @@ export async function GET(req: NextRequest) {
   .muol { font-family: "Khmer OS Muol Light", "Moul", serif; font-weight: normal; }
   .latin { font-family: Calibri, Arial, sans-serif; }
 
-  .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 16mm 16mm; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .page { position: relative; width: 210mm; min-height: 297mm; margin: 12px auto; padding: 16mm 16mm 22mm; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
   .title { margin-top: 6px; text-align: center; }
   .title .muol { font-size: 14pt; line-height: 2.1; color: #b91c1c; }
   .summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 8px; font-size: 11pt; }
@@ -102,82 +136,49 @@ export async function GET(req: NextRequest) {
   th, td { border: 1px solid #000; padding: 2px 6px; vertical-align: middle; }
   th { font-size: 10.5pt; padding: 4px 6px; background: #f1f5f9; text-align: center; }
   td { font-size: 12pt; height: 28px; }
-  td.no, td.room, td.state { text-align: center; }
-  td.room, td.school { font-family: Calibri, Arial, sans-serif; }
+  td.no, td.state { text-align: center; }
+  td.school { font-family: Calibri, Arial, sans-serif; }
   td.no { font-size: 11pt; }
-  td.room { font-size: 13pt; font-weight: 700; background: #f8fafc; }
+  .room-block { margin-top: 14px; break-inside: avoid; }
+  .room-head { display: flex; align-items: baseline; gap: 8px; padding: 4px 10px; background: #f1f5f9; border: 1px solid #000; border-bottom: 0; }
+  .room-head .muol { font-size: 11pt; }
+  .room-head .room-name { font-family: Calibri, Arial, sans-serif; font-size: 15pt; font-weight: 700; }
+  .room-head .count { margin-left: auto; font-size: 11pt; color: #b91c1c; }
   td.school { font-size: 9.5pt; }
   td.state { font-size: 10.5pt; color: #b91c1c; }
   td.state.rejected { color: #c2410c; }
-  tr.new-room td { border-top: 2px solid #000; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; }
-  .foot { margin-top: 12px; text-align: right; font-size: 10.5pt; color: #333; }
+  .foot { position: absolute; left: 16mm; right: 16mm; bottom: 10mm; display: flex; justify-content: space-between; font-size: 10.5pt; color: #333; }
   .empty { margin-top: 40px; text-align: center; font-size: 14pt; color: #15803d; }
 
-  .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 16px; background: #0f172a; color: #fff; font: 14px system-ui, sans-serif; }
+  .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; padding: 10px 16px; background: #0f172a; color: #fff; font: 14px system-ui, sans-serif; }
   .toolbar textarea { width: min(420px, 100%); height: 38px; padding: 6px 8px; border-radius: 6px; border: 0; font: 13px "Battambang", system-ui, sans-serif; resize: vertical; }
-  .toolbar button { padding: 8px 14px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  .toolbar button.alt { background: #229ed9; }
+  .toolbar button { height: 38px; padding: 0 14px; white-space: nowrap; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
   .toolbar .hint { opacity: .7; font-size: 12px; flex-basis: 100%; }
 
   @media print {
     html, body { background: #fff; }
     .toolbar { display: none; }
-    .page { width: 210mm; min-height: 0; margin: 0; padding: 14mm 16mm; box-shadow: none; }
+    .page { width: 210mm; height: 297mm; min-height: 0; margin: 0; padding: 14mm 16mm 20mm; overflow: hidden; box-shadow: none; break-after: page; }
+    .page:last-of-type { break-after: auto; }
     th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    td.room, .note { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .room-head, .note { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>
 </head>
 <body>
 <div class="toolbar">
   <textarea id="note" placeholder="Note for residents (optional), e.g. សូមបង់ប្រាក់មុនថ្ងៃទី១០"></textarea>
-  <button type="button" onclick="window.print()">Print / Save as PDF</button>
-  <button type="button" class="alt" id="copy">Copy text for Telegram</button>
+  <button type="button" onclick="window.print()">Save as PDF</button>
   <span class="hint">${rows.length} resident(s) not paid · In the print dialog choose “Save as PDF”, paper A4, margins “Default”. Then send the PDF to the Telegram group.</span>
 </div>
-<section class="page">
-  <div class="title">
-    <div class="muol">${TEXT.title}</div>
-    <div class="muol">${monthLabel}</div>
-  </div>
-  <div class="summary">
-    <span>${TEXT.total}: <b>${km(rows.length)}</b> ${TEXT.people}</span>
-  </div>
-  <div class="note" id="note-out"></div>
-  ${
-    rows.length
-      ? `<table>
-    <colgroup><col style="width:8%"><col style="width:36%"><col style="width:12%"><col style="width:22%"><col style="width:22%"></colgroup>
-    <thead><tr>${TEXT.cols.map((c) => `<th class="muol">${c}</th>`).join("")}</tr></thead>
-    <tbody>
-${body}
-    </tbody>
-  </table>`
-      : `<div class="empty">✅ ${TEXT.allPaid}</div>`
-  }
-  <div class="foot">${TEXT.printed} ${today}</div>
-</section>
+${pagesHtml}
 <script>
   (function () {
-    var base = ${messageJson};
     var note = document.getElementById("note");
     var out = document.getElementById("note-out");
     note.addEventListener("input", function () { out.textContent = note.value.trim(); });
-    var btn = document.getElementById("copy");
-    btn.addEventListener("click", function () {
-      var text = base + (note.value.trim() ? "\\n\\n📝 " + note.value.trim() : "");
-      function done() { btn.textContent = "Copied ✓"; setTimeout(function () { btn.textContent = "Copy text for Telegram"; }, 2000); }
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(done, fallback);
-      } else fallback();
-      function fallback() {
-        var t = document.createElement("textarea");
-        t.value = text; document.body.appendChild(t); t.select();
-        try { document.execCommand("copy"); done(); } finally { t.remove(); }
-      }
-    });
   })();
 </script>
 </body>

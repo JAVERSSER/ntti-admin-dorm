@@ -5,8 +5,8 @@ import { Bone, SkeletonCard, SkeletonTable, type SkeletonColumn } from "@/compon
 import { ReloadIfStuck } from "@/components/ui/slow-reload";
 import { SETUP_TABS, toSetupTab, type SetupTab } from "./tabs";
 
-/** "Order" column of Degrees / Majors / Grades: the number and the two 28px move buttons. */
-const ORDER: SkeletonColumn = { width: "8rem", bone: "w-16" };
+/** "Order" column of Degrees / Majors / Grades: just the number. */
+const ORDER: SkeletonColumn = { width: "5rem", bone: "w-6" };
 /** Total students, centred. */
 const TOTAL: SkeletonColumn = { width: "10rem", bone: "w-8" };
 const STATUS: SkeletonColumn = { width: "7rem", kind: "badge" };
@@ -40,7 +40,7 @@ export function SetupSkeleton({ tab }: { tab: SetupTab }) {
         {SETUP_TABS.map(({ key }) => (
           <div key={key} className={`flex h-[38px] shrink-0 items-center gap-1.5 border-b-2 px-4 ${key === tab ? "border-blue-600" : "border-transparent"}`}>
             <Bone className={`h-3.5 w-14 ${key === tab ? "bg-blue-200/70" : ""}`} />
-            <div className={`h-4 w-6 rounded-full ${key === tab ? "bg-blue-50" : "bg-slate-100"}`} />
+            <div className={`h-4 w-7 rounded-full ${key === tab ? "bg-blue-50" : "bg-slate-100"}`} />
           </div>
         ))}
       </div>

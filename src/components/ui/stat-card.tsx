@@ -37,7 +37,7 @@ export function StatCard({
   alert?: boolean;
 }) {
   const body = (
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         {alert && (
           <span className="absolute -right-1 -top-1 flex h-3 w-3" aria-hidden>
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
@@ -46,13 +46,15 @@ export function StatCard({
         )}
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 truncate text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
+          <p className="mt-1 truncate text-xl font-semibold tabular-nums text-slate-900 sm:mt-1.5 sm:text-2xl">{value}</p>
           {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
         </div>
-        <div className={cn("rounded-lg p-2", accents[accent])}>{icon}</div>
+        {/* Phones (two cards per row): no icon, so the number and hint have the width. */}
+        <div className={cn("hidden shrink-0 rounded-lg p-2 sm:block", accents[accent])}>{icon}</div>
       </div>
   );
-  const box = "block rounded-xl border bg-surface p-4 shadow-sm";
+  // Phones: smaller padding, two cards per row (see the grids on the pages).
+  const box = "block rounded-xl border bg-surface p-3 shadow-sm sm:p-4";
   const interactive = cn(
     box,
     "relative w-full text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",

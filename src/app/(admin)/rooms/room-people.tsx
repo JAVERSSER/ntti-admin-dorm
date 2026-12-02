@@ -37,7 +37,7 @@ export function RoomPeopleButton({ room, people }: { room: string; people: RoomP
         footer={
           <>
             <Link
-              href={`/residents?room=${encodeURIComponent(room)}`}
+              href={`/residents?q=${encodeURIComponent(room)}`}
               className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
             >
               {t("Open in Residents")}

@@ -1,8 +1,7 @@
-import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonStats, SkeletonTable } from "@/components/ui/skeleton";
+import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonTable } from "@/components/ui/skeleton";
 
 // Same layout as the Residents page: header with Export not paid / Export PDF / Upload / Add resident,
-// the Residents / Paid / Not paid / Total due boxes (one per row on phones), then the
-// filters (Month, Room, School, More filters) and the residents list: cards on phones, the table from md up.
+// then the search row (search, Paid, Not paid) and the residents list: cards on phones, the table from md up.
 export default function Loading() {
   return (
     <SkeletonPage>
@@ -20,28 +19,26 @@ export default function Loading() {
           <div className="h-10 w-36 rounded-lg bg-blue-200/70" />
         </div>
       </div>
-      <SkeletonStats count={4} cols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
       <SkeletonCard>
-        <SkeletonFilterBar selects={4} />
+        <SkeletonFilterBar />
 
         {/* Phones: same lines as ResidentCard. */}
-        <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 md:hidden">
+        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 sm:gap-3 md:hidden">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="flex flex-col overflow-hidden rounded-xl border border-t-4 border-slate-200 border-t-slate-300 bg-surface shadow-sm">
-              <div className="flex items-start justify-between gap-3 p-4 pb-3">
+              <div className="flex items-start justify-between gap-3 px-3 pb-2 pt-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex h-6 items-center"><Bone className="h-4 w-3/4" /></div>
-                  <div className="flex h-4 items-center"><Bone className="h-3 w-1/2 bg-slate-100" /></div>
                   <div className="flex h-4 items-center"><Bone className="h-3 w-2/3 bg-slate-100" /></div>
                   <div className="flex h-4 items-center"><Bone className="h-3 w-1/2 bg-slate-100" /></div>
                 </div>
                 <div className="h-5 w-16 shrink-0 rounded-full bg-slate-100" />
               </div>
-              <div className="mx-4 flex h-[60px] items-center justify-between rounded-lg bg-slate-100 px-3">
+              <div className="mx-3 flex h-[46px] items-center justify-between rounded-lg bg-slate-100 px-3">
                 <Bone className="h-3 w-24 bg-slate-200/70" />
                 <Bone className="h-6 w-16 bg-slate-200/70" />
               </div>
-              <div className="mt-3 flex items-center justify-between border-t border-slate-100 px-4 py-2">
+              <div className="mt-2 flex items-center justify-between border-t border-slate-100 px-3 py-1">
                 <Bone className="h-2.5 w-20 bg-slate-100" />
                 <div className="flex gap-1">
                   <div className="h-8 w-8 rounded-lg bg-slate-100" />

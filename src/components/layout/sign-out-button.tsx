@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
-import { ChevronDown, LogOut, Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { signOut } from "@/app/login/actions";
@@ -56,7 +56,6 @@ export function ProfileMenu({
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
           {initials}
         </span>
-        <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
       </button>
 
       {menuOpen && (

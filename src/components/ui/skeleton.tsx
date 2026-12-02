@@ -76,9 +76,9 @@ export function SkeletonCard({ children, className }: { children: ReactNode; cla
 }
 
 /** Same as FilterBar: search box on top, filter dropdowns in a grid below. */
-export function SkeletonFilterBar({ selects = 0 }: { selects?: number }) {
+export function SkeletonFilterBar({ selects = 0, last = false }: { selects?: number; last?: boolean }) {
   return (
-    <div className="space-y-3 border-b border-slate-100 p-4">
+    <div className={cn("space-y-3 p-3 sm:p-4", !last && "border-b border-slate-100")}>
       <div className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 lg:max-w-md" />
       {selects > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
@@ -113,9 +113,49 @@ export type SkeletonColumn = {
  * padding and row heights (py-3 + 32px buttons = 56px rows; 60px when cells have two lines).
  * Every grey bar sits inside its own column, so nothing sticks out of the card.
  */
-export function SkeletonTable({ columns, rows = PAGE_SIZE }: { columns: SkeletonColumn[]; rows?: number }) {
+export function SkeletonTable({
+  columns,
+  rows = PAGE_SIZE,
+  footerColumn,
+}: {
+  columns: SkeletonColumn[];
+  rows?: number;
+  /** Same as SortableTable's footerColumn: one totals line under the table, its value under this column. */
+  footerColumn?: number;
+}) {
+  // Phones: cards like SortableTable's (title, label / value lines, buttons at the bottom).
+  const details = columns.slice(1).filter((c) => !c.buttons);
+  const buttons = columns.some((c) => c.buttons);
   return (
-    <div className="overflow-x-auto">
+    <>
+    <ul className="divide-y divide-slate-100 bg-surface sm:hidden">
+      {Array.from({ length: Math.min(rows, 8) }).map((_, r) => (
+        <li key={r} className="px-4 py-2.5">
+          <div className="flex h-8 items-center justify-between gap-3">
+            <Bone className="h-4 w-1/3" />
+            {buttons && <Bone className="h-8 w-24 rounded-lg bg-slate-100" />}
+          </div>
+          <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
+            {details.map((_, i) => (
+              <div key={i}>
+                <div className="flex h-4 items-center"><Bone className="h-2.5 w-14 bg-slate-100" /></div>
+                <div className="flex h-5 items-center"><Bone className="h-3 w-20 bg-slate-100" /></div>
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+    {/* Phones: the totals line as SortableTable draws it under the cards. */}
+    {footerColumn !== undefined && (
+      <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 sm:hidden">
+        <div className="mt-1 flex h-5 items-center justify-between gap-3 border-t border-slate-200 pt-2 pb-1 box-content">
+          <Bone className="h-3.5 w-32" />
+          <Bone className="h-3.5 w-16" />
+        </div>
+      </div>
+    )}
+    <div className="hidden overflow-x-auto sm:block">
       <table className="w-full table-fixed divide-y divide-slate-200 text-sm" style={{ minWidth: tableMinWidth(columns.map((c) => c.width)) }}>
         <colgroup>
           {columns.map((c, i) => (
@@ -144,8 +184,24 @@ export function SkeletonTable({ columns, rows = PAGE_SIZE }: { columns: Skeleton
             </tr>
           ))}
         </tbody>
+        {footerColumn !== undefined && (
+          <tfoot className="border-t-2 border-slate-200 bg-slate-50">
+            <tr className="border-t border-slate-200">
+              {footerColumn > 0 && (
+                <td colSpan={footerColumn} className="px-4 py-2.5">
+                  <div className="flex h-5 items-center justify-end"><Bone className="h-3.5 w-36" /></div>
+                </td>
+              )}
+              <td className="px-4 py-2.5">
+                <div className={cn("flex h-5 items-center", columns[footerColumn]?.right && "justify-end")}><Bone className="h-3.5 w-16" /></div>
+              </td>
+              {footerColumn < columns.length - 1 && <td colSpan={columns.length - 1 - footerColumn} />}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
+    </>
   );
 }
 

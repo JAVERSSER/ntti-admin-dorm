@@ -22,6 +22,41 @@ html {
   text-size-adjust: 100%;
 }
 
+/* Page header buttons (components/ui/page-header.tsx) on phones: an even 2-column grid that
+   fills the width, instead of buttons wrapping one by one to the right. Long labels wrap
+   inside their button. An odd last button takes the whole row. */
+@media (max-width: 639px) {
+  .page-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin-left: 0;
+  }
+  .page-actions > :last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+  .page-actions > *,
+  .page-actions > * > a,
+  .page-actions > * > button {
+    width: 100%;
+    min-width: 0;
+  }
+  .page-actions a,
+  .page-actions button {
+    height: auto;
+    min-height: 2.5rem;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+  /* Icons keep their size when the label wraps onto two lines. */
+  .page-actions svg {
+    flex-shrink: 0;
+  }
+}
+
 /* Phones: the admin is laid out for laptops (small text and buttons), so on
    phone screens everything is drawn ~12% bigger (all sizes are in rem). */
 @media (max-width: 639px) {

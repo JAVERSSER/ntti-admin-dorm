@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { currentMonth, formatDateTime, sanitizeSearch } from "@/lib/format";
-import { isPickableMonth } from "@/lib/pay-month";
+import { formatDateTime, sanitizeSearch } from "@/lib/format";
+import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
 import { toCsv } from "@/lib/csv";
 import { categoryLabel } from "@/lib/expense-categories";
 import type { DormExpense } from "@/lib/types";
@@ -14,8 +14,9 @@ export async function GET(req: NextRequest) {
   if (!(await getCurrentAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const sp = req.nextUrl.searchParams;
-  const monthParam = sp.get("month") || currentMonth();
-  const month = monthParam === "all" || isPickableMonth(monthParam) ? monthParam : currentMonth();
+  // No month (or a bad one) = the payment month, the same default as the Expenses page.
+  const monthParam = sp.get("month") ?? "";
+  const month = monthParam === "all" || isPickableMonth(monthParam) ? monthParam : await getPayMonth();
   const category = sp.get("category") ?? "";
   const q = sanitizeSearch(sp.get("q"));
 

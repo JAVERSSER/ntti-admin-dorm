@@ -127,8 +127,6 @@ export const km: Record<string, string> = {
   Next: "បន្ទាប់",
   "Page {page} / {pages}": "ទំព័រ {page} / {pages}",
   Order: "លំដាប់",
-  "Move up": "ផ្លាស់ទីឡើងលើ",
-  "Move down": "ផ្លាស់ទីចុះក្រោម",
   "— None —": "— គ្មាន —",
   "Type another…": "វាយបញ្ចូលផ្សេងទៀត…",
   "Type a name": "វាយឈ្មោះ",
@@ -597,6 +595,8 @@ export const km: Record<string, string> = {
   "Collected − spent": "បានប្រមូល − បានចំណាយ",
   "Search expense or note…": "ស្វែងរកការចំណាយ ឬកំណត់ចំណាំ…",
   "No expenses": "គ្មានការចំណាយ",
+  "No months yet": "មិនទាន់មានខែនៅឡើយ",
+  "Months show here once there are payments or expenses.": "ខែនានានឹងបង្ហាញនៅទីនេះ ពេលមានការបង់ប្រាក់ ឬការចំណាយ។",
   "Try another category or month, or clear the filters.": "សាកប្រភេទ ឬខែផ្សេង ឬសម្អាតតម្រង។",
   "Nothing spent for {period} yet.": "មិនទាន់មានការចំណាយសម្រាប់ {period} នៅឡើយ។",
   Expense: "ការចំណាយ",
@@ -665,7 +665,12 @@ export const km: Record<string, string> = {
   "Monthly summary": "សង្ខេបប្រចាំខែ",
   "Students paid": "និស្សិតបានបង់",
   "Students not paid": "និស្សិតមិនទាន់បង់",
-  "Total due, students paid and not paid, still owed, spent and remaining each month, and for all months": "ចំនួនត្រូវបង់សរុប និស្សិតបានបង់ និងមិនទាន់បង់ នៅជំពាក់ ការចំណាយ និងនៅសល់ ប្រចាំខែនីមួយៗ និងគ្រប់ខែ",
+  "Total due, students paid and not paid, still owed, spent and remaining each month, by year": "ចំនួនត្រូវបង់សរុប និស្សិតបានបង់ និងមិនទាន់បង់ នៅជំពាក់ ការចំណាយ និងនៅសល់ ប្រចាំខែនីមួយៗ តាមឆ្នាំ",
+  Year: "ឆ្នាំ",
+  "All years": "គ្រប់ឆ្នាំ",
+  "{year} total": "សរុបឆ្នាំ {year}",
+  "All time remaining": "នៅសល់សរុបគ្រប់ពេល",
+  "{n} months": "{n} ខែ",
 
   // Unconfirmed QRs and double payments
   "Unconfirmed QRs": "QR មិនទាន់បញ្ជាក់",
@@ -901,4 +906,11 @@ export const km: Record<string, string> = {
     "ខែ {months} មានកាលបរិច្ឆេទកំណត់ដាច់ដោយឡែក។ ការរក្សាទុកនឹងលុបវាចេញ ដើម្បីឲ្យគ្រប់ខែប្រើកាលវិភាគនេះ។",
   "Choose from 0 to 28 days.": "សូមជ្រើសរើសពី ០ ដល់ ២៨ ថ្ងៃ។",
   "Can pay early from {date}": "អាចបង់មុនបានចាប់ពី {date}",
+  // Residents on phones: shown 20 at a time
+  "Show {n} more": "បង្ហាញ {n} បន្ថែមទៀត",
+  // Tables on phones: the sort dropdown above the cards
+  "Original order": "លំដាប់ដើម",
+  // Expenses: totals
+  "Total · {period}": "សរុប · {period}",
+  "Total · All months": "សរុប · គ្រប់ខែ",
 };

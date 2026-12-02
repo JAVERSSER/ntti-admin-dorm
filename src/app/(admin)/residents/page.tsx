@@ -7,7 +7,6 @@ import { monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/empty-state";
-import { MonthSelect } from "../payments/month-select";
 import { gradeNames } from "@/lib/grades";
 import { degreeNames } from "@/lib/degrees";
 import { majorNames } from "@/lib/majors";
@@ -19,13 +18,6 @@ import type { DormResident } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { roomHeadIds } from "@/lib/room-heads";
 
-/** The list's names, plus any other value residents already use (e.g. a hidden degree), so the filter can find them. */
-function withUsed(list: string[], used: (string | null)[]): string[] {
-  const seen = new Set(list.map((v) => v.trim().toLowerCase()));
-  const extra = [...new Set(used.filter((v): v is string => !!v?.trim() && !seen.has(v.trim().toLowerCase())))].sort();
-  return [...list, ...extra];
-}
-
 function one(v: string | string[] | undefined): string {
   return typeof v === "string" ? v : "";
 }
@@ -33,14 +25,14 @@ function one(v: string | string[] | undefined): string {
 export default async function ResidentsPage({ searchParams }: PageProps<"/residents">) {
   const sp = await searchParams;
   // "This month" from the payment schedule (during a month's extra days, still that month). Any month can be picked.
-  const payMonth = await getPayMonth();
-  const monthParam = isPickableMonth(one(sp.month)) ? one(sp.month) : payMonth;
+  // Links from Overview carry ?month=, so the settings lookup is only needed without one.
+  const monthParam = isPickableMonth(one(sp.month)) ? one(sp.month) : await getPayMonth();
   const range = monthRange(monthParam)!;
 
   const supabase = await createClient();
   const t = await getT();
   const periodLabel = t.date(range.label);
-  const [residentsRes, subsRes, roomsRes, schoolsRes, grades, activeGrades, degrees, majors, fee, heads] = await Promise.all([
+  const [residentsRes, subsRes, roomsRes, schoolsRes, activeGrades, degrees, majors, fee, heads] = await Promise.all([
     supabase.from("dorm_residents").select("*").order("room").order("full_name").limit(2000),
     supabase
       .from("payment_submissions")
@@ -49,7 +41,6 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
       .limit(5000),
     supabase.from("rooms").select("name, is_active").order("name"),
     supabase.from("institutions").select("code, name, is_active").order("code"),
-    gradeNames(supabase),
     gradeNames(supabase, true),
     degreeNames(supabase, true),
     majorNames(supabase, true),
@@ -75,8 +66,6 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
     };
   });
 
-  const roomNames = [...new Set([...(roomsRes.data ?? []).map((r) => r.name as string), ...all.map((r) => r.room)])].sort();
-  const schools = (schoolsRes.data ?? []).map((s) => s.code as string);
   // The add/edit form offers only what is shown (active) on the Rooms, Degrees, Majors, Grades and Schools pages.
   const formOptions: ResidentFormOptions = {
     rooms: (roomsRes.data ?? []).filter((r) => r.is_active).map((r) => r.name as string),
@@ -96,12 +85,12 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
         back={{ href: `/overview?month=${monthParam}`, label: t("Overview") }}
         description={t("Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.", { period: periodLabel })}
         actions={
-          <div className="flex flex-wrap justify-end gap-2">
+          <>
             <ExportUnpaidButton month={monthParam} />
             <ExportPdfButton />
             <UploadButton />
             <ResidentFormButton options={formOptions} />
-          </div>
+          </>
         }
       />
       {error && <ErrorNotice message={error.message} />}
@@ -109,15 +98,8 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
       <ResidentsBoard
         rows={boardRows}
         periodLabel={periodLabel}
-        fee={fee}
-        rooms={roomNames}
-        schools={schools}
-        grades={grades}
-        degrees={withUsed(degrees, all.map((r) => r.degree))}
-        majors={withUsed(majors, all.map((r) => r.major))}
         formOptions={formOptions}
         // Keyed: elements built here are rendered next to other children in the board.
-        monthSelect={<MonthSelect key="month" value={monthParam} withAll={false} />}
         notice={
           unmatched.length > 0 && (
             <Card key="unmatched" className="mb-6 p-4">

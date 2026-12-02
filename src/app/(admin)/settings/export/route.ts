@@ -3,8 +3,9 @@ import { getCurrentAdmin } from "@/lib/auth";
 import { PAYMENT_RETENTION_MONTHS } from "@/lib/cleanup";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { currentMonth, formatDateTime, formatMonth } from "@/lib/format";
-import { matchPayments, type SubmissionLite } from "@/lib/match";
+import { closedDaysToday, formatDateTime, formatMonth } from "@/lib/format";
+import { matchPayments, nameKey, type SubmissionLite } from "@/lib/match";
+import { currentPayMonth, parseDefault, parsePeriods } from "@/lib/payment-periods";
 import { paidAmount } from "@/lib/money";
 import { ExcelJS, KHMER_TITLE_FONT, USD, addTable, addTotalRow, styleHeader, xlsxResponse } from "@/lib/xlsx";
 import { categoryLabel, addExpenseSheets, addMonthlySummarySheet } from "@/lib/expense-sheets";
@@ -59,7 +60,9 @@ export async function GET(request: Request) {
   const active = residents.filter((r) => r.is_active);
   const admins = (adminsRes.data ?? []) as Admin[];
   const adminName = new Map(admins.map((a) => [a.id, a.username || a.email]));
-  const month = only ?? currentMonth();
+  // "This month" = the payment month from Settings → Payment schedule, like the other admin pages
+  // (during extra days after a month ends it is still that month).
+  const month = only ?? currentPayMonth(closedDaysToday(), parsePeriods(settings?.payment_periods), parseDefault(settings?.payment_default));
   const period = only ? formatMonth(`${only}-01`) : "All months";
 
   const wb = new ExcelJS.Workbook();
@@ -98,7 +101,7 @@ export async function GET(request: Request) {
     const collected = approved.reduce((s, p) => s + paidAmount(p, fee), 0);
     const spent = expenses.filter((e) => e.for_month.startsWith(m)).reduce((s, e) => s + Number(e.amount), 0);
     const r = summary.rowCount + 1;
-    const row = summary.addRow([formatMonth(`${m}-01`), approved.length, collected, spent, { formula: `C${r}-D${r}`, result: collected - spent }, new Set(approved.map((p) => key(p.student_name))).size]);
+    const row = summary.addRow([formatMonth(`${m}-01`), approved.length, collected, spent, { formula: `C${r}-D${r}`, result: collected - spent }, new Set(approved.map((p) => nameKey(p.student_name))).size]);
     [3, 4, 5].forEach((c) => (row.getCell(c).numFmt = USD));
   }
   if (months.length) {

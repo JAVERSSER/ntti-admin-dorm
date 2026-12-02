@@ -113,9 +113,28 @@ export function FilterBar({
 
   const hasControls = Boolean(children) || filters.length > 0 || moreFilters.length > 0;
 
+  // ✕ inside the search box (right end): clears the search and every filter. Shown only when something is set.
+  const clearButton = (
+    <button
+      type="button"
+      onClick={clearAll}
+      disabled={!active}
+      // Icon only; the word stays as the tooltip and for screen readers.
+      aria-label={t("Clear")}
+      title={t("Clear")}
+      className={cn(
+        "inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+        searchPlaceholder && "absolute right-1 top-1/2 -translate-y-1/2",
+        !active && "invisible",
+      )}
+    >
+      <X className="h-4 w-4" />
+    </button>
+  );
+
   // Fixed layout so nothing jumps: search + (reserved) spinner/Clear on top, filters in an even grid below.
   return (
-    <div className="space-y-3 border-b border-slate-100 p-4">
+    <div className="space-y-3 border-b border-slate-100 p-3 sm:p-4">
       <div className="flex items-center gap-2">
         {searchPlaceholder ? (
           <div className="relative min-w-0 flex-1 lg:max-w-md">
@@ -125,26 +144,19 @@ export function FilterBar({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={searchPlaceholder}
-              className="pl-9"
+              // Room on the right for the ✕; the browser's own clear button is hidden so there is only one.
+              className="pl-9 pr-10 [&::-webkit-search-cancel-button]:appearance-none"
               aria-label={t("Search")}
             />
+            {clearButton}
           </div>
         ) : (
           <div className="flex-1" />
         )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Loader2 className={cn("h-4 w-4 animate-spin text-slate-400", !pending && "invisible")} aria-hidden={!pending} />
-          <button
-            type="button"
-            onClick={clearAll}
-            disabled={!active}
-            className={cn(
-              "inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800",
-              !active && "invisible",
-            )}
-          >
-            <X className="h-3.5 w-3.5" /> {t("Clear")}
-          </button>
+          {/* Phones: no room kept for the spinner while hidden, so the search box is full width. */}
+          <Loader2 className={cn("h-4 w-4 animate-spin text-slate-400", !pending && "invisible max-sm:hidden")} aria-hidden={!pending} />
+          {!searchPlaceholder && clearButton}
           {actions}
         </div>
       </div>
