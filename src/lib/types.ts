@@ -48,6 +48,8 @@ export interface Room {
   name: string;
   /** Missing until the room phone migration is run. */
   phone?: string | null;
+  /** The resident who heads the room. Missing until the room head migration is run. */
+  head_resident_id?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -125,6 +127,8 @@ export interface DormResident {
   note: string | null;
   is_active: boolean;
   created_at: string;
+  /** Set by the page (not a column): this resident is the room head of their room. */
+  is_room_head?: boolean;
 }
 
 /** A built-in key ("security", "cleaning", "utilities", "repair", "equipment", "other") or a category typed by hand. */

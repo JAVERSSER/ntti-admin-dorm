@@ -258,7 +258,10 @@ export function ResidentsBoard({
                 cells: [
                   r.room,
                   <>
-                    <div className="font-medium text-slate-900">{r.full_name}</div>
+                    <div className="font-medium text-slate-900">
+                      {r.full_name}
+                      {r.is_room_head && <Badge tone="purple" className="ml-1.5 align-middle">{t("Room head")}</Badge>}
+                    </div>
                     {r.phone && <div className="text-xs tabular-nums text-slate-500">{r.phone}</div>}
                     {r.note && <div className="text-xs text-slate-500">{r.note}</div>}
                   </>,
@@ -356,7 +359,10 @@ function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodL
     <div className={cn("flex flex-col overflow-hidden rounded-xl border border-t-4 border-slate-200 bg-surface shadow-sm", CARD_TONE[r.is_active ? (r.state ?? "unpaid") : "moved"])}>
       <div className="flex items-start justify-between gap-3 p-4 pb-3">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{r.full_name}</p>
+          <p className="truncate font-semibold text-slate-900">
+            {r.full_name}
+            {r.is_room_head && <Badge tone="purple" className="ml-1.5 align-middle">{t("Room head")}</Badge>}
+          </p>
           <p className="truncate text-xs text-slate-600">
             {t("Room {room}", { room: r.room })}
             {r.grade && ` · ${r.grade}`}

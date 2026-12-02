@@ -25,6 +25,11 @@ export async function saveResident(id: string | null, formData: FormData): Promi
       ? await supabase.from("dorm_residents").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("dorm_residents").insert(input);
     if (error) return { ok: false, error: dbErrorMessage(error) };
+    // A room head's phone is also their room's phone: keep the two the same.
+    // (Fails quietly until the room head migration is run: then no room has a head.)
+    if (id && input.phone !== undefined) {
+      await supabase.from("rooms").update({ phone: input.phone }).eq("head_resident_id", id);
+    }
     revalidatePath("/residents");
     revalidatePath("/setup");
     revalidatePath("/overview");

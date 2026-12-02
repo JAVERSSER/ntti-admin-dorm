@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,6 +12,7 @@ import { useT } from "@/i18n/client";
 import { PrefsControls } from "@/i18n/prefs";
 import { BackgroundRefresh } from "@/components/ui/background-refresh";
 import { SessionTimer } from "./session-timer";
+import { NavigationWatch } from "@/components/ui/slow-reload";
 
 export function AppShell({
   children,
@@ -83,6 +84,10 @@ export function AppShell({
   return (
     <div className="min-h-screen">
       <BackgroundRefresh />
+      {/* Loading bar for every page change, and a reload when one is too slow. */}
+      <Suspense fallback={null}>
+        <NavigationWatch />
+      </Suspense>
       <SessionTimer expiresAt={sessionExpiresAt} />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-surface lg:block">{sidebar}</aside>

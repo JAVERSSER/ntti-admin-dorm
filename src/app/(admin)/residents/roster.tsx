@@ -9,6 +9,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/components/ui/cn";
+import { Badge } from "@/components/ui/badge";
 import { ResidentActions } from "./residents-board";
 import type { ResidentFormOptions } from "./resident-form";
 import type { DormResident } from "@/lib/types";
@@ -103,7 +104,10 @@ export function ResidentsRoster({ rows, rooms, formOptions }: { rows: DormReside
             cells: [
               r.room,
               <div key="n">
-                <div className="font-medium text-slate-900">{r.full_name}</div>
+                <div className="font-medium text-slate-900">
+                  {r.full_name}
+                  {r.is_room_head && <Badge tone="purple" className="ml-1.5 align-middle">{t("Room head")}</Badge>}
+                </div>
                 {r.note && <div className="text-xs text-slate-500">{r.note}</div>}
               </div>,
               r.phone ? <a key="p" href={`tel:${r.phone.replace(/[^0-9+]/g, "")}`} className="text-blue-600 hover:underline">{r.phone}</a> : "—",

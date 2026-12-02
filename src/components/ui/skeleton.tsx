@@ -3,6 +3,7 @@
 // FilterBar, Table and Card, so the page does not jump when the data arrives.
 import type { ReactNode } from "react";
 import { tableMinWidth } from "./table-width";
+import { ReloadIfStuck } from "./slow-reload";
 import { cn } from "./cn";
 import { PAGE_SIZE } from "./page-size";
 
@@ -14,6 +15,8 @@ export function SkeletonPage({ children }: { children: ReactNode }) {
   return (
     <div className="skeleton" aria-busy="true" aria-label="Loading">
       {children}
+      {/* Still loading after a few seconds: load the page again. */}
+      <ReloadIfStuck />
     </div>
   );
 }

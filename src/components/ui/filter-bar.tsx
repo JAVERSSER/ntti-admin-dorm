@@ -6,6 +6,7 @@ import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { Input, Select } from "./field";
 import { cn } from "./cn";
 import { useT } from "@/i18n/client";
+import { startNavigation } from "./slow-reload";
 
 export interface FilterDef {
   name: string;
@@ -49,7 +50,10 @@ export function FilterBar({
     sp.delete("page");
     const url = `${pathname}${sp.size ? `?${sp}` : ""}`;
     if (local) window.history.replaceState(null, "", url);
-    else startTransition(() => router.replace(url, { scroll: false }));
+    else {
+      startNavigation(url);
+      startTransition(() => router.replace(url, { scroll: false }));
+    }
   }
 
   useEffect(() => {

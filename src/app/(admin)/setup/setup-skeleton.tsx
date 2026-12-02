@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Bone, SkeletonCard, SkeletonTable, type SkeletonColumn } from "@/components/ui/skeleton";
+import { ReloadIfStuck } from "@/components/ui/slow-reload";
 import { SETUP_TABS, toSetupTab, type SetupTab } from "./tabs";
 
 /** "Order" column of Degrees / Majors / Grades: the number and the two 28px move buttons. */
@@ -44,6 +45,17 @@ export function SetupSkeleton({ tab }: { tab: SetupTab }) {
         ))}
       </div>
 
+      <SetupSectionSkeleton tab={tab} />
+    </>
+  );
+}
+
+/** The open tab's description + buttons, then its list: shown while that tab's data loads. */
+export function SetupSectionSkeleton({ tab, watch = false }: { tab: SetupTab; watch?: boolean }) {
+  return (
+    <>
+      {/* Used alone (tab switch, not inside loading.tsx): reload if the tab is too slow. */}
+      {watch && <ReloadIfStuck />}
       {/* SectionBar: description on the left, buttons on the right (Residents: Excel, PDF, Upload, Add). */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex h-5 min-w-0 items-center"><Bone className="h-3.5 w-80 max-w-[70vw] bg-slate-200/60" /></div>

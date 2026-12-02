@@ -19,6 +19,8 @@ const phoneField = () =>
 export const roomSchema = z.object({
   name: z.preprocess(trimmed, z.string().min(1, "Room name is required").max(40)),
   phone: phoneField(),
+  // Only sent when editing a room; empty means no room head.
+  head_resident_id: z.preprocess(emptyToNull, z.uuid("Choose a student from the list").nullable()).optional(),
 });
 
 const optionalText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable());

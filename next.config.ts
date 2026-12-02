@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: {
       "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
+        // Loaders run last to first: Tailwind, then unwrap @layer for old browsers (css-legacy-loader.cjs).
+        loaders: ["./css-legacy-loader.cjs", "@tailwindcss/turbopack"],
         as: "*.css",
       },
     },

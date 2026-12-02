@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MonthPicker } from "@/components/ui/month-picker";
+import { startNavigation } from "@/components/ui/slow-reload";
 
 /**
  * Month filter for a page's ?month=: a MonthPicker (year view, all 12 months).
@@ -35,7 +36,9 @@ export function MonthSelect({
         const sp = new URLSearchParams(params.toString());
         sp.set("month", v);
         sp.delete("page");
-        startTransition(() => router.replace(`${pathname}?${sp}`, { scroll: false }));
+        const url = `${pathname}?${sp}`;
+        startNavigation(url);
+        startTransition(() => router.replace(url, { scroll: false }));
       }}
     />
   );

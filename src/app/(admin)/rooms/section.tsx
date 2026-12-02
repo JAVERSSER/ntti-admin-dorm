@@ -15,13 +15,28 @@ import { residentCounts } from "@/lib/resident-counts";
 export async function RoomsSection() {
   const supabase = await createClient();
   const t = await getT();
-  // The phone column comes from the room phone migration; until it is run, load the rooms without it.
+  // The phone and room head columns come from later migrations; until they are run, load the rooms without them.
   const loadRooms = async () => {
+    const full = await supabase.from("rooms").select("id, name, phone, head_resident_id, is_active, created_at").order("name");
+    if (!full.error) return full;
     const res = await supabase.from("rooms").select("id, name, phone, is_active, created_at").order("name");
     return res.error ? supabase.from("rooms").select("id, name, is_active, created_at").order("name") : res;
   };
-  const [{ data, error }, total] = await Promise.all([loadRooms(), residentCounts(supabase, "room")]);
+  const [{ data, error }, total, { data: residentData }] = await Promise.all([
+    loadRooms(),
+    residentCounts(supabase, "room"),
+    supabase.from("dorm_residents").select("id, room, full_name, phone").eq("is_active", true).order("full_name").limit(5000),
+  ]);
   const rows = (data ?? []) as unknown as Room[];
+  const residents = (residentData ?? []) as { id: string; room: string; full_name: string; phone: string | null }[];
+  const roomKey = (v: string) => v.trim().toLowerCase();
+  const residentById = new Map(residents.map((r) => [r.id, r]));
+  const studentsIn = (room: Room) => {
+    const list = residents.filter((r) => roomKey(r.room) === roomKey(room.name));
+    // Keep the current head in the list even if they have moved, so saving does not drop them by surprise.
+    const head = room.head_resident_id ? residentById.get(room.head_resident_id) : undefined;
+    return head && !list.includes(head) ? [head, ...list] : list;
+  };
 
   return (
     <>
@@ -37,20 +52,25 @@ export async function RoomsSection() {
           <SortableTable
             columns={[
               { label: t("Room"), sortable: true, cellClassName: "font-semibold text-slate-900" },
+              { label: t("Room head"), sortable: true, width: "12rem", cellClassName: "font-medium text-slate-900" },
               { label: t("Phone"), sortable: true, width: "10rem", cellClassName: "tabular-nums" },
               { label: t("Total students"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
               { label: t("Status"), sortable: true, width: "7rem" },
               { label: t("Actions"), width: "12rem", noClip: true, className: "text-right" },
             ]}
             rows={rows.map((room) => {
+              const head = room.head_resident_id ? residentById.get(room.head_resident_id) : undefined;
+              // The room head's phone; the room's own phone when the head has none.
+              const phone = head?.phone || room.phone || null;
               return {
                 key: room.id,
-                values: [room.name, room.phone, total(room.name), room.is_active],
+                values: [room.name, head?.full_name ?? null, phone, total(room.name), room.is_active],
                 cells: [
                   room.name,
-                  room.phone ? (
-                    <a key="ph" href={`tel:${room.phone.replace(/[^0-9+]/g, "")}`} className="text-blue-600 hover:underline">
-                      {room.phone}
+                  head ? head.full_name : <span key="h" className="font-normal text-slate-400">—</span>,
+                  phone ? (
+                    <a key="ph" href={`tel:${phone.replace(/[^0-9+]/g, "")}`} className="text-blue-600 hover:underline">
+                      {phone}
                     </a>
                   ) : (
                     "—"
@@ -58,7 +78,7 @@ export async function RoomsSection() {
                   total(room.name),
                   <StatusBadge key="s" status={room.is_active ? "active" : "inactive"} />,
                   <div key="a" className="flex justify-end gap-1">
-                    <RoomFormButton room={room} />
+                    <RoomFormButton room={room} students={studentsIn(room)} />
                     <ConfirmAction
                       action={setRoomActive.bind(null, room.id, !room.is_active)}
                       title={t(room.is_active ? "Hide room {name}?" : "Show room {name}?", { name: room.name })}

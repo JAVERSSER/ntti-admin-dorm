@@ -1450,5 +1450,12 @@ revoke all on function public.purge_audit_logs(interval, boolean) from public, a
 grant execute on function public.purge_audit_logs(interval, boolean) to service_role;
 
 
+-- ---------------------------------------------------------------------------
+-- Room head (20261202700000_room_head.sql)
+-- * rooms.head_resident_id  optional: the resident who heads the room
+-- ---------------------------------------------------------------------------
+alter table public.rooms
+  add column if not exists head_resident_id uuid references public.dorm_residents(id) on delete set null;
+
 -- Tell the API about the new tables and columns right away.
 notify pgrst, 'reload schema';

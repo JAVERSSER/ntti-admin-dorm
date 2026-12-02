@@ -17,6 +17,7 @@ import { ExportPdfButton, ExportUnpaidButton } from "./export-pdf-button";
 import { ResidentsBoard, type ResidentRow } from "./residents-board";
 import type { DormResident } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { roomHeadIds } from "@/lib/room-heads";
 
 /** The list's names, plus any other value residents already use (e.g. a hidden degree), so the filter can find them. */
 function withUsed(list: string[], used: (string | null)[]): string[] {
@@ -39,7 +40,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
   const supabase = await createClient();
   const t = await getT();
   const periodLabel = t.date(range.label);
-  const [residentsRes, subsRes, roomsRes, schoolsRes, grades, activeGrades, degrees, majors, fee] = await Promise.all([
+  const [residentsRes, subsRes, roomsRes, schoolsRes, grades, activeGrades, degrees, majors, fee, heads] = await Promise.all([
     supabase.from("dorm_residents").select("*").order("room").order("full_name").limit(2000),
     supabase
       .from("payment_submissions")
@@ -53,6 +54,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
     degreeNames(supabase, true),
     majorNames(supabase, true),
     monthlyFee(supabase),
+    roomHeadIds(supabase),
   ]);
 
   const all = (residentsRes.data ?? []) as DormResident[];
@@ -64,6 +66,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
     const paid = paidAmount(m?.submission, fee);
     return {
       ...r,
+      is_room_head: heads.has(r.id),
       state: m?.state ?? null,
       submittedAt: m?.submission ? t.date(formatDateTime(m.submission.created_at)) : null,
       sentAsRoom: m?.otherRoom && m.submission ? m.submission.room : null,

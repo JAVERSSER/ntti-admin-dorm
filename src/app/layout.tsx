@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { THEME_COLORS, THEME_SCRIPT } from "@/i18n/core";
+import { LEGACY_POLYFILLS } from "@/lib/legacy-polyfills";
 import { I18nProvider } from "@/i18n/client";
 import { getLang, getTheme } from "@/i18n/server";
 import "./globals.css";
@@ -34,6 +35,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     // The theme script adds class="dark" before the page is drawn, so React must not complain about it.
     <html lang={lang} data-theme={theme} className={`${geistSans.variable} ${geistMono.variable} ${khmer.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: LEGACY_POLYFILLS }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full bg-slate-50 text-slate-900">
