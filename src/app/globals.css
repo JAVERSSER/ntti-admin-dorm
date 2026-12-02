@@ -310,8 +310,12 @@ html.dark ::after {
   justify-content: center;
   padding: 1rem;
   background-color: rgba(0, 0, 0, 0.5);
+  overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  /* Phones: the pop-up scrolls up and down only; it can't be dragged left / right. */
+  touch-action: pan-y;
+  overscroll-behavior: contain;
   -webkit-animation: backdrop-fade 150ms ease-out;
   animation: backdrop-fade 150ms ease-out;
 }
@@ -322,6 +326,7 @@ html.dark ::after {
   -webkit-flex-direction: column;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   margin: auto;
   /* vh first for browsers without dvh; dvh keeps it above the toolbar on modern phones. */
   max-height: calc(100vh - 2rem);
@@ -334,9 +339,38 @@ html.dark ::after {
   -webkit-flex: 1 1 auto;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* Nothing inside a pop-up may be wider than the pop-up: grid / flex children may shrink,
+   and boxes and images stop at its edge (instead of pushing it sideways). In the base layer,
+   so a min-w-* class or a table in its own overflow-x-auto box still wins. */
+@layer base {
+  .modal-panel * {
+    min-width: 0;
+  }
+  .modal-panel input,
+  .modal-panel select,
+  .modal-panel textarea,
+  .modal-panel img {
+    max-width: 100%;
+  }
+}
+/* iPhone Safari draws date boxes with a fixed inner width that pokes out of narrow pop-ups. */
+.modal-panel input[type="date"],
+.modal-panel input[type="month"],
+.modal-panel input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+}
+.modal-panel input::-webkit-date-and-time-value {
+  text-align: left;
 }
 @media (prefers-reduced-motion: reduce) {
   .modal-overlay,
