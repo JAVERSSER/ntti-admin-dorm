@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FileSpreadsheet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatMonth, monthOptions, sanitizeSearch } from "@/lib/format";
+import { formatDate, formatMonth, sanitizeSearch } from "@/lib/format";
 import { formatUsd, monthlyFee } from "@/lib/money";
 import { categoryLabel, categoryValues, isBuiltinCategory } from "@/lib/expense-categories";
 import { PageHeader } from "@/components/ui/page-header";
@@ -17,7 +17,7 @@ import { ExpenseFormButton } from "./expense-form";
 import { deleteExpense } from "./actions";
 import type { DormExpense } from "@/lib/types";
 import { getT } from "@/i18n/server";
-import { getPayMonth } from "@/lib/pay-month";
+import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
 import { fetchAll } from "@/lib/fetch-all";
 import { monthlySummary, type SummaryPayment, type SummaryResident } from "@/lib/monthly-summary";
 import { cn } from "@/components/ui/cn";
@@ -29,11 +29,10 @@ function one(v: string | string[] | undefined): string {
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const sp = await searchParams;
-  const months = monthOptions(24);
   // "This month" from the payment schedule, the same month Overview and Payments open on.
-  const payMonth = await getPayMonth().then((m) => (months.some((o) => o.value === m) ? m : months[0].value));
+  const payMonth = await getPayMonth();
   const monthParam = one(sp.month) || payMonth;
-  const month = monthParam === "all" || months.some((m) => m.value === monthParam) ? monthParam : payMonth;
+  const month = monthParam === "all" || isPickableMonth(monthParam) ? monthParam : payMonth;
   const category = one(sp.category);
   const q = sanitizeSearch(one(sp.q));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Phnom_Penh" }).format(new Date());
@@ -79,7 +78,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   // Built-in categories plus the ones typed by hand on any expense; shown translated when built in.
   const categories = categoryValues((allExpensesRes.data ?? []).map((e) => e.category));
   const label = (c: string) => (isBuiltinCategory(c) ? t(categoryLabel(c)) : c);
-  const addButton = <ExpenseFormButton categories={categories} months={months} defaultMonth={month === "all" ? payMonth : month} today={today} />;
+  const addButton = <ExpenseFormButton categories={categories} defaultMonth={month === "all" ? payMonth : month} today={today} />;
 
   return (
     <>
@@ -178,7 +177,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
           actions={addButton}
           filters={[{ name: "category", label: t("Category"), options: categories.map((c) => ({ value: c, label: label(c) })) }]}
         >
-          <MonthSelect value={month} options={months} />
+          <MonthSelect value={month} />
         </FilterBar>
         {rows.length === 0 ? (
           <EmptyState
@@ -217,7 +216,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                 </div>,
                 formatUsd(Number(r.amount)),
                 <div key="a" className="flex justify-end gap-1">
-                  <ExpenseFormButton expense={r} categories={categories} months={months} defaultMonth={month} today={today} />
+                  <ExpenseFormButton expense={r} categories={categories} defaultMonth={month} today={today} />
                   <ConfirmAction
                     action={deleteExpense.bind(null, r.id)}
                     title={t("Delete this expense?")}

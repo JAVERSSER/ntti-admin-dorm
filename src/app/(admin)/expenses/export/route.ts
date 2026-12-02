@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { currentMonth, formatDateTime, monthOptions, sanitizeSearch } from "@/lib/format";
+import { currentMonth, formatDateTime, sanitizeSearch } from "@/lib/format";
+import { isPickableMonth } from "@/lib/pay-month";
 import { toCsv } from "@/lib/csv";
 import { categoryLabel } from "@/lib/expense-categories";
 import type { DormExpense } from "@/lib/types";
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const monthParam = sp.get("month") || currentMonth();
-  const month = monthParam === "all" || monthOptions(24).some((m) => m.value === monthParam) ? monthParam : currentMonth();
+  const month = monthParam === "all" || isPickableMonth(monthParam) ? monthParam : currentMonth();
   const category = sp.get("category") ?? "";
   const q = sanitizeSearch(sp.get("q"));
 

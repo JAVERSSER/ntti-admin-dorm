@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { AlertTriangle, Power, PowerOff, Trash2, UserCheck, UserX } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { closedDaysToday, formatDateTime, monthOptions } from "@/lib/format";
+import { closedDaysToday, formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { SortableTable } from "@/components/ui/sortable-table";
@@ -138,7 +138,7 @@ export default async function SettingsPage() {
         <CardHeader
           title={t("Export report")}
           description={t("Download one Excel file with payments, expenses, residents and a monthly summary.")}
-          actions={<ExportReportForm months={monthOptions(24)} />}
+          actions={<ExportReportForm />}
         />
       </Card>
 

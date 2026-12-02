@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { useAction } from "@/components/ui/use-action";
 import { SelectOrType } from "@/components/ui/select-or-type";
 import { categoryLabel, isBuiltinCategory } from "@/lib/expense-categories";
@@ -15,14 +16,12 @@ import { useT } from "@/i18n/client";
 export function ExpenseFormButton({
   expense,
   categories,
-  months,
   defaultMonth,
   today,
 }: {
   expense?: DormExpense;
   /** Categories to offer: built-in keys and the ones typed on earlier expenses. */
   categories: string[];
-  months: { value: string; label: string }[];
   /** YYYY-MM preselected for a new expense. */
   defaultMonth: string;
   /** YYYY-MM-DD in dormitory time. */
@@ -30,6 +29,7 @@ export function ExpenseFormButton({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [forMonth, setForMonth] = useState(expense?.for_month.slice(0, 7) ?? defaultMonth);
   const { run, pending, fieldErrors, setFieldErrors } = useAction(saveExpense, { onSuccess: () => setOpen(false) });
   const formId = `expense-form-${expense?.id ?? "new"}`;
 
@@ -95,11 +95,9 @@ export function ExpenseFormButton({
               <Input id={`${formId}-spent_on`} name="spent_on" type="date" defaultValue={expense?.spent_on ?? today} required />
             </Field>
             <Field label={t("For month")} htmlFor={`${formId}-for_month`} required error={fieldErrors.for_month} hint={t("The month this money is counted against")}>
-              <Select id={`${formId}-for_month`} name="for_month" defaultValue={expense?.for_month.slice(0, 7) ?? defaultMonth} required>
-                {months.map((m) => (
-                  <option key={m.value} value={m.value}>{t.date(m.label)}</option>
-                ))}
-              </Select>
+              {/* Any month, past or future (e.g. next January). */}
+              <MonthPicker value={forMonth} onChange={setForMonth} />
+              <input type="hidden" id={`${formId}-for_month`} name="for_month" value={forMonth} />
             </Field>
           </div>
           <Field label={t("Note")} htmlFor={`${formId}-note`} error={fieldErrors.note}>

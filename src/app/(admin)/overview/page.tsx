@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronRight, Clock, UserX } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatNumber, monthRange } from "@/lib/format";
 import { fetchAll } from "@/lib/fetch-all";
-import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths, pickableMonths } from "@/lib/pay-month";
+import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths } from "@/lib/pay-month";
 import { MonthSelect } from "../payments/month-select";
 import { matchPayments, type PayState, type SubmissionLite } from "@/lib/match";
 import { formatUsd, monthlyFee, paidAmount } from "@/lib/money";
@@ -81,7 +81,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   // "This month" from the payment schedule (during a month's extra days, still that month), and the month after it.
   const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
   const months = payPageMonths(payMonth, firstMonth);
-  const month = isPickableMonth(one(sp.month), payMonth) ? one(sp.month) : payMonth;
+  const month = isPickableMonth(one(sp.month)) ? one(sp.month) : payMonth;
 
   const supabase = await createClient();
   const t = await getT();
@@ -147,7 +147,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
       {/* Month picker, the same as on Payments: any kept month, up to the month after the payment month. */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="w-56">
-          <MonthSelect value={month} options={months} withAll={false} {...pickableMonths(payMonth)} />
+          <MonthSelect value={month} withAll={false} />
         </div>
         {month === payMonth && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-400">{t("This month")}</span>}
       </div>

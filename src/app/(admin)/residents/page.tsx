@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, monthRange } from "@/lib/format";
-import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths, pickableMonths } from "@/lib/pay-month";
+import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
@@ -31,11 +31,9 @@ function one(v: string | string[] | undefined): string {
 
 export default async function ResidentsPage({ searchParams }: PageProps<"/residents">) {
   const sp = await searchParams;
-  // Every month back to the oldest payment is offered.
-  // "This month" from the payment schedule (during a month's extra days, still that month), and the month after it.
-  const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
-  const months = payPageMonths(payMonth, firstMonth);
-  const monthParam = isPickableMonth(one(sp.month), payMonth) ? one(sp.month) : payMonth;
+  // "This month" from the payment schedule (during a month's extra days, still that month). Any month can be picked.
+  const payMonth = await getPayMonth();
+  const monthParam = isPickableMonth(one(sp.month)) ? one(sp.month) : payMonth;
   const range = monthRange(monthParam)!;
 
   const supabase = await createClient();
@@ -116,7 +114,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
         majors={withUsed(majors, all.map((r) => r.major))}
         formOptions={formOptions}
         // Keyed: elements built here are rendered next to other children in the board.
-        monthSelect={<MonthSelect key="month" value={monthParam} options={months} withAll={false} {...pickableMonths(payMonth)} />}
+        monthSelect={<MonthSelect key="month" value={monthParam} withAll={false} />}
         notice={
           unmatched.length > 0 && (
             <Card key="unmatched" className="mb-6 p-4">

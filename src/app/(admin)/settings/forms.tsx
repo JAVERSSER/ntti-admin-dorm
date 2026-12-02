@@ -5,6 +5,7 @@ import { CalendarClock, FileSpreadsheet, Pencil, UserPlus, Wand2 } from "lucide-
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { useAction } from "@/components/ui/use-action";
 import { createAdmin, savePaymentClosedMessage, savePaymentDefault, updateAdmin, updateMonthlyFee } from "./actions";
 import {
@@ -384,17 +385,15 @@ export function EditAdminButton({ admin, isSelf }: { admin: Admin; isSelf: boole
 }
 
 /** Month picker + download link for the full Excel report. "all" = every month. */
-export function ExportReportForm({ months }: { months: { value: string; label: string }[] }) {
+export function ExportReportForm() {
   const t = useT();
   const [month, setMonth] = useState("all");
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select aria-label={t("Month")} value={month} onChange={(e) => setMonth(e.target.value)} wrapperClassName="w-44" className="font-medium">
-        <option value="all">{t("All months")}</option>
-        {months.map((o) => (
-          <option key={o.value} value={o.value}>{t.date(o.label)}</option>
-        ))}
-      </Select>
+      {/* Any month, past or future, or All months. */}
+      <div className="w-44">
+        <MonthPicker value={month} onChange={setMonth} withAll />
+      </div>
       <a href={`/settings/export?month=${month}`} className={buttonClasses("primary")} download>
         <FileSpreadsheet className="h-4 w-4" /> {t(month === "all" ? "Export all (Excel)" : "Export month (Excel)")}
       </a>

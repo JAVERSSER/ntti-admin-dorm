@@ -26,7 +26,7 @@ export interface UnpaidList {
 export async function loadUnpaid(sp: URLSearchParams): Promise<{ error: string } | UnpaidList> {
   const monthParam = sp.get("month") ?? "";
   const payMonth = await getPayMonth();
-  const month = isPickableMonth(monthParam, payMonth) ? monthParam : payMonth;
+  const month = isPickableMonth(monthParam) ? monthParam : payMonth;
   const room = sp.get("room") ?? "";
   const school = sp.get("school") ?? "";
   const grade = sp.get("grade") ?? "";

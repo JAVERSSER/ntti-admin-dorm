@@ -3,7 +3,7 @@ import { cleanupOldPayments } from "@/lib/cleanup";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatMonth, monthRange, sanitizeSearch } from "@/lib/format";
 import { fetchAll } from "@/lib/fetch-all";
-import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths, pickableMonths } from "@/lib/pay-month";
+import { getFirstPaymentMonth, getPayMonth, isPickableMonth, payPageMonths } from "@/lib/pay-month";
 import { PageHeader } from "@/components/ui/page-header";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -36,7 +36,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
   const months = payPageMonths(payMonth, firstMonth);
   const monthParam = one(sp.month) || payMonth;
-  const month = monthParam === "all" || isPickableMonth(monthParam, payMonth) ? monthParam : payMonth;
+  const month = monthParam === "all" || isPickableMonth(monthParam) ? monthParam : payMonth;
   const range = month === "all" ? null : monthRange(month);
   const room = one(sp.room);
   const q = sanitizeSearch(one(sp.q));
@@ -118,7 +118,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
             searchPlaceholder={t("Search name, reference or receipt no.…")}
             filters={[{ name: "room", label: t("Room"), options: (roomsRes.data ?? []).map((r) => ({ value: r.name, label: r.name })) }]}
           >
-            <MonthSelect value={month} options={months} {...pickableMonths(payMonth)} />
+            <MonthSelect value={month} />
           </FilterBar>
         }
       />

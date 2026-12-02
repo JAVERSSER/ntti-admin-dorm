@@ -45,17 +45,7 @@ export function payPageMonths(payMonth: string, firstMonth: string | null = null
     .map((v) => ({ value: v, label: `${MONTHS[Number(v.slice(5)) - 1]} ${v.slice(0, 4)}` }));
 }
 
-/**
- * Months the month picker allows on Payments and Residents (YYYY-MM): from the oldest month
- * still kept (PAYMENT_RETENTION_MONTHS) to the month after the payment month. A month with
- * no payments can be picked; it just shows nobody paid.
- */
-export function pickableMonths(payMonth: string): { min: string; max: string } {
-  return { min: monthOptions(PAYMENT_RETENTION_MONTHS).at(-1)!.value, max: shiftMonth(payMonth, 1) };
-}
-
-/** Is `value` a YYYY-MM month the picker allows? */
-export function isPickableMonth(value: string, payMonth: string): boolean {
-  const { min, max } = pickableMonths(payMonth);
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= min && value <= max;
+/** Is `value` a YYYY-MM month? Every month picker allows any month, past or future (e.g. next January). */
+export function isPickableMonth(value: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
