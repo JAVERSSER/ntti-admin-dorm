@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { FileText, UserX } from "lucide-react";
+import { FileSpreadsheet, FileText, Sheet, UserX } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 
@@ -25,22 +25,63 @@ export function ExportPdfButton() {
   );
 }
 
-const KEEP_UNPAID = ["month", "room", "school", "grade", "degree", "major", "q"];
+const KEEP_EXCEL = ["room", "q", "show"];
 
-/** Opens the list of residents who have not paid for the chosen month, ready to save as PDF and send to the Telegram group. */
-export function ExportUnpaidButton() {
+/** Downloads the student list as Excel (Setup → Residents), with the current room, search and moved-out filters. */
+export function ExportExcelButton() {
   const t = useT();
   const params = useSearchParams();
+  const sp = new URLSearchParams();
+  for (const k of KEEP_EXCEL) {
+    const v = params.get(k);
+    if (v) sp.set(k, v);
+  }
+  const href = sp.size ? `/residents/export-excel?${sp}` : "/residents/export-excel";
+  return (
+    <a href={href} download className={buttonClasses("secondary")}>
+      <FileSpreadsheet className="h-4 w-4" aria-hidden />
+      {t("Export Excel")}
+    </a>
+  );
+}
+
+const KEEP_UNPAID = ["month", "room", "school", "grade", "degree", "major", "q"];
+
+/**
+ * The not-paid exports' query: the page's filters, and `month` (YYYY-MM), the month the page is showing.
+ * Pass `month` so the export is always the month on screen (e.g. December when December is picked),
+ * even when the address bar has no ?month=.
+ */
+function unpaidQuery(params: URLSearchParams | ReturnType<typeof useSearchParams>, month?: string): string {
   const sp = new URLSearchParams();
   for (const k of KEEP_UNPAID) {
     const v = params.get(k);
     if (v) sp.set(k, v);
   }
-  const href = sp.size ? `/residents/unpaid?${sp}` : "/residents/unpaid";
+  if (month) sp.set("month", month);
+  return sp.size ? `?${sp}` : "";
+}
+
+/** Opens the list of residents who have not paid for the chosen month, ready to save as PDF and send to the Telegram group. */
+export function ExportUnpaidButton({ month }: { month?: string }) {
+  const t = useT();
+  const href = `/residents/unpaid${unpaidQuery(useSearchParams(), month)}`;
   return (
     <a href={href} target="_blank" rel="noopener" className={buttonClasses("secondary")}>
       <UserX className="h-4 w-4" aria-hidden />
       {t("Export not paid")}
+    </a>
+  );
+}
+
+/** Downloads the residents who have not paid for the chosen month as Excel (same people as Export not paid). */
+export function ExportUnpaidExcelButton({ month }: { month?: string }) {
+  const t = useT();
+  const href = `/residents/unpaid-excel${unpaidQuery(useSearchParams(), month)}`;
+  return (
+    <a href={href} download className={buttonClasses("secondary")}>
+      <Sheet className="h-4 w-4" aria-hidden />
+      {t("Export Excel not paid")}
     </a>
   );
 }

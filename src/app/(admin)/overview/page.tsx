@@ -10,6 +10,7 @@ import { matchPayments, type PayState, type SubmissionLite } from "@/lib/match";
 import { formatUsd, monthlyFee, paidAmount } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
 import { RefreshButton } from "@/components/ui/refresh-button";
+import { ExportUnpaidButton, ExportUnpaidExcelButton } from "../residents/export-pdf-button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorNotice } from "@/components/ui/empty-state";
 import { cn } from "@/components/ui/cn";
@@ -22,9 +23,15 @@ type Sub = SubmissionLite & { for_month: string };
 /** People counts and money for one month, counted per resident (not per screenshot). */
 type MonthStats = {
   paid: number;
+  /** People whose best payment is waiting review (for the bar, which counts people). */
   pending: number;
+  /** Every payment of the month waiting review, as on the Payments page (also ones that matched no resident). */
+  toReview: number;
+  /** Payments of the month that matched no active resident (name or room typed differently). */
+  unmatched: number;
   /** No payment, or only a rejected one. */
   unpaid: number;
+  /** Every approved payment of the month, as on the Payments and Expenses pages. */
   collected: number;
   /** Fee minus what came in, for everyone not fully paid (waiting review included). */
   owed: number;
@@ -39,15 +46,25 @@ function one(v: string | string[] | undefined): string {
 }
 
 function monthStats(residents: Resident[], subs: Sub[], month: string, fee: number | null): MonthStats {
-  const { result } = matchPayments(residents, subs.filter((s) => s.for_month.startsWith(month)));
-  const s: MonthStats = { paid: 0, pending: 0, unpaid: 0, collected: 0, owed: 0, people: new Map() };
+  const monthSubs = subs.filter((s) => s.for_month.startsWith(month));
+  const { result, unmatched } = matchPayments(residents, monthSubs);
+  const s: MonthStats = {
+    paid: 0,
+    pending: 0,
+    toReview: monthSubs.filter((p) => p.status === "pending").length,
+    unmatched: unmatched.length,
+    unpaid: 0,
+    // All approved money, not only payments matched to a resident, so it agrees with Payments and Expenses.
+    collected: monthSubs.reduce((sum, p) => sum + paidAmount(p, fee), 0),
+    owed: 0,
+    people: new Map(),
+  };
   for (const r of residents) {
     const m = result.get(r.id);
     const state = m?.state ?? "unpaid";
     const paid = paidAmount(m?.submission, fee);
     const owed = fee ? Math.max(0, fee - paid) : 0;
     s.people.set(r.id, { state, owed });
-    s.collected += paid;
     s.owed += owed;
     if (state === "paid") s.paid++;
     else if (state === "pending") s.pending++;
@@ -61,7 +78,7 @@ const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100)
 export default async function OverviewPage({ searchParams }: PageProps<"/overview">) {
   const sp = await searchParams;
   // Every month back to the oldest payment, newest first.
-  // The payment month from Settings → Payment schedule (1–2 Dec can still be November), and the month after it.
+  // "This month" from the payment schedule (during a month's extra days, still that month), and the month after it.
   const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
   const months = payPageMonths(payMonth, firstMonth);
   const month = isPickableMonth(one(sp.month), payMonth) ? one(sp.month) : payMonth;
@@ -69,7 +86,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   const supabase = await createClient();
   const t = await getT();
 
-  const [residentsRes, subsRes, fee, expensesRes] = await Promise.all([
+  const [residentsRes, subsRes, fee] = await Promise.all([
     supabase.from("dorm_residents").select("id, room, full_name").eq("is_active", true).order("room").order("full_name").limit(2000),
     // Every offered month and the chosen one, in pages of 1000 (Supabase returns at most 1000 rows per request).
     fetchAll<Sub>((from, to) =>
@@ -81,7 +98,6 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
         .range(from, to),
     ),
     monthlyFee(supabase),
-    supabase.from("dorm_expenses").select("amount").eq("for_month", `${month}-01`).limit(5000),
   ]);
 
   const residents = (residentsRes.data ?? []) as Resident[];
@@ -93,8 +109,6 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   // The chosen month may be one without payments (not in the comparison list).
   const s = perMonth.find((m) => m.value === month)?.stats ?? monthStats(residents, subs, month, fee);
   const monthLabel = t.date(monthRange(month)!.label);
-  // null when the expenses table does not exist yet (migration not run).
-  const spent = expensesRes.error ? null : (expensesRes.data ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
 
   // Per room, rooms with the most people not paid first, then the most waiting review.
   const byRoom = new Map<string, RoomStats>();
@@ -120,7 +134,14 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
 
   return (
     <>
-      <PageHeader title={t("Overview")} description={t("Who has paid for {period}, by room.", { period: monthLabel })} actions={<RefreshButton />} />
+      <PageHeader title={t("Overview")} description={t("Who has paid for {period}, by room.", { period: monthLabel })} actions={
+          <div className="flex flex-wrap justify-end gap-2">
+            <ExportUnpaidButton month={month} />
+            <ExportUnpaidExcelButton month={month} />
+            <RefreshButton />
+          </div>
+        }
+      />
       {error && <ErrorNotice message={error.message} />}
 
       {/* Month picker, the same as on Payments: any kept month, up to the month after the payment month. */}
@@ -165,8 +186,8 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
                 tone="amber"
                 icon={<Clock className="h-5 w-5" />}
                 label={t("Waiting review")}
-                count={s.pending}
-                hint={s.pending ? t("Approve or reject these") : t("Nothing to review")}
+                count={s.toReview}
+                hint={s.toReview ? t("Approve or reject these") : t("Nothing to review")}
               />
               <PeopleBox
                 href={residentsLink("&pay=owing")}
@@ -178,18 +199,16 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
               />
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-slate-100 pt-4 text-sm text-slate-600">
-              <span>
-                {t("Total due")}: <b className="tabular-nums text-slate-900">{fee ? formatUsd(fee * total) : "—"}</b>
-                {fee ? <span className="text-slate-400"> ({formatNumber(total)} × {formatUsd(fee)})</span> : null}
-              </span>
-              {spent != null && (
-                <Link href={`/expenses?month=${month}`} className="hover:text-blue-600">
-                  {t("Spent")}: <b className="tabular-nums text-slate-900">{formatUsd(spent)}</b>
-                  <span className="text-slate-400"> · {t("Balance {amount}", { amount: formatUsd(s.collected - spent) })}</span>
-                </Link>
-              )}
-            </div>
+            {s.unmatched > 0 && (
+              <Link
+                href={residentsLink("")}
+                className="mt-3 flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-400"
+              >
+                {t(s.unmatched > 1 ? "{n} payments this month did not match any resident" : "{n} payment this month did not match any resident", { n: s.unmatched })}
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            )}
+
           </Card>
 
           {/* Rooms: problems first. */}

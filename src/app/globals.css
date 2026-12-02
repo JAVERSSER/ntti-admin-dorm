@@ -168,3 +168,124 @@ html.dark ::after {
 @media (prefers-reduced-motion: reduce) {
   .skeleton * { animation: none !important; }
 }
+
+/* Select dropdown (components/ui/dropdown-select.tsx, used by Select in field.tsx): a list
+   drawn into <body> with fixed positioning (top / left / width / height set by the component),
+   with plain CSS and fallbacks so it works the same in every browser. A transparent layer
+   under it catches clicks outside the list. It sits above Modals (55) and toasts (60). */
+.select-layer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.select-dropdown {
+  position: fixed;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-transform-origin: top center;
+  transform-origin: top center;
+  -webkit-animation: select-drop 120ms ease-out;
+  animation: select-drop 120ms ease-out;
+}
+.select-dropdown-up {
+  -webkit-transform-origin: bottom center;
+  transform-origin: bottom center;
+}
+.select-dropdown-list {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  list-style: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+@-webkit-keyframes select-drop {
+  from { opacity: 0; -webkit-transform: scaleY(0.96); transform: scaleY(0.96); }
+  to { opacity: 1; -webkit-transform: scaleY(1); transform: scaleY(1); }
+}
+@keyframes select-drop {
+  from { opacity: 0; transform: scaleY(0.96); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+/* Used by the Modal's fade-in. */
+@-webkit-keyframes sheet-fade {
+  from { opacity: 0; -webkit-transform: scale(0.97); transform: scale(0.97); }
+  to { opacity: 1; -webkit-transform: scale(1); transform: scale(1); }
+}
+@keyframes sheet-fade {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@-webkit-keyframes backdrop-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes backdrop-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .select-dropdown { -webkit-animation: none; animation: none; }
+}
+
+/* Modal (components/ui/modal.tsx): a fixed overlay drawn into <body>, not a native <dialog>,
+   so it works in every browser. Toasts (z-index 60) stay above it; a select's dropdown (1000) opens on top. */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 55;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  -webkit-animation: backdrop-fade 150ms ease-out;
+  animation: backdrop-fade 150ms ease-out;
+}
+.modal-panel {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  width: 100%;
+  margin: auto;
+  /* vh first for browsers without dvh; dvh keeps it above the toolbar on modern phones. */
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  -webkit-animation: sheet-fade 150ms ease-out;
+  animation: sheet-fade 150ms ease-out;
+}
+.modal-body {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal-panel { -webkit-animation: none; animation: none; }
+}

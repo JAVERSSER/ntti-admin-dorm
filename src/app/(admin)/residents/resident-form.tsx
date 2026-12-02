@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Textarea, WrapInput } from "@/components/ui/field";
+import { Field, Input, Textarea, WrapInput } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { SelectOrType, type Choice } from "@/components/ui/select-or-type";
 import { useAction } from "@/components/ui/use-action";
@@ -69,6 +69,9 @@ export function ResidentFormButton({ resident, options }: { resident?: DormResid
         >
           <Field label={t("Full name")} htmlFor={`${formId}-name`} required error={fieldErrors.full_name} hint={t("Same spelling the student types on the payment form")}>
             <WrapInput id={`${formId}-name`} name="full_name" defaultValue={resident?.full_name} maxLength={120} required autoFocus />
+          </Field>
+          <Field label={t("Phone")} htmlFor={`${formId}-phone`} error={fieldErrors.phone} hint={t("Optional, e.g. 012 345 678")}>
+            <Input id={`${formId}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="off" defaultValue={resident?.phone ?? ""} maxLength={30} invalid={!!fieldErrors.phone} />
           </Field>
           <Field label={t("Room")} htmlFor={`${formId}-room`} required error={fieldErrors.room} hint={pickHint}>
             <SelectOrType id={`${formId}-room`} name="room" options={rooms} defaultValue={resident?.room ?? ""} maxLength={40} placeholder={t("— Choose a room —")} typePlaceholder={t("Type a room")} invalid={!!fieldErrors.room} required />

@@ -7,7 +7,7 @@ import { currentMonth, formatDateTime, formatMonth } from "@/lib/format";
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { paidAmount } from "@/lib/money";
 import { ExcelJS, KHMER_TITLE_FONT, USD, addTable, addTotalRow, styleHeader, xlsxResponse } from "@/lib/xlsx";
-import { CATEGORY_LABEL, addExpenseSheets } from "@/lib/expense-sheets";
+import { CATEGORY_LABEL, addExpenseSheets, addMonthlySummarySheet } from "@/lib/expense-sheets";
 import type { Admin, AppSettings, Degree, DormExpense, DormResident, Grade, Institution, Major, PaymentSubmission, Room } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ const yesNo = (b: boolean) => (b ? "Active" : "Inactive");
 
 /**
  * Full report of the whole system as one Excel workbook, one sheet per section of the admin app:
- * Summary, Payments, Expenses (+ by month), Residents, Rooms, Degrees, Majors, Grades, Schools, Settings.
+ * Summary, Payments, Expenses (+ by month, + monthly summary), Residents, Rooms, Degrees, Majors, Grades, Schools, Settings.
  */
 export async function GET(request: Request) {
   const me = await getCurrentAdmin();
@@ -140,6 +140,7 @@ export async function GET(request: Request) {
   );
   if (expenses.length) addTotalRow(exp, 4, [5]);
   addExpenseSheets(wb, expenses, { totalSheetName: "Expenses by month", perMonth: false });
+  addMonthlySummarySheet(wb, expenses, payments, residents, fee);
 
   // ---- Residents (with this month's payment status) --------------------------
   const { result } = matchPayments(active, payments.filter((p) => p.for_month.startsWith(month)) as SubmissionLite[]);
@@ -147,12 +148,12 @@ export async function GET(request: Request) {
     wb,
     "Residents",
     [
-      { header: "Room", width: 10 }, { header: "Full name", width: 26 }, { header: "Degree", width: 18 }, { header: "Major", width: 22 },
+      { header: "Room", width: 10 }, { header: "Full name", width: 26 }, { header: "Phone", width: 16 }, { header: "Degree", width: 18 }, { header: "Major", width: 22 },
       { header: "Grade", width: 10 }, { header: "School", width: 22 }, { header: "Status", width: 11 },
       { header: `Payment ${formatMonth(`${month}-01`)}`, width: 18 }, { header: "Note", width: 30 }, { header: "Added", width: 18 },
     ],
     residents.map((r) => [
-      r.room, r.full_name, r.degree ?? "", r.major ?? "", r.grade ?? "", r.institution ?? "",
+      r.room, r.full_name, r.phone ?? "", r.degree ?? "", r.major ?? "", r.grade ?? "", r.institution ?? "",
       r.is_active ? "Living here" : "Moved out", r.is_active ? PAY_LABEL[result.get(r.id)?.state ?? "unpaid"] : "",
       r.note ?? "", formatDateTime(r.created_at),
     ]),
@@ -167,8 +168,8 @@ export async function GET(request: Request) {
   addTable(
     wb,
     "Rooms",
-    [{ header: "Room", width: 14 }, { header: "Status", width: 10 }, { header: "Created", width: 18 }],
-    ((roomsRes.data ?? []) as Room[]).map((r) => [r.name, yesNo(r.is_active), formatDateTime(r.created_at)]),
+    [{ header: "Room", width: 14 }, { header: "Phone", width: 16 }, { header: "Status", width: 10 }, { header: "Created", width: 18 }],
+    ((roomsRes.data ?? []) as Room[]).map((r) => [r.name, r.phone ?? "", yesNo(r.is_active), formatDateTime(r.created_at)]),
   );
   const listColumns = (label: string) => [{ header: "Order", width: 8 }, { header: label, width: 30 }, { header: "Status", width: 10 }, { header: "Residents", width: 11 }];
   addTable(wb, "Degrees", listColumns("Degree"), ((degreesRes.data ?? []) as Degree[]).map((d) => [d.sort_order, d.name, yesNo(d.is_active), count("degree", d.name)]));

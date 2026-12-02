@@ -32,7 +32,7 @@ function one(v: string | string[] | undefined): string {
 export default async function ResidentsPage({ searchParams }: PageProps<"/residents">) {
   const sp = await searchParams;
   // Every month back to the oldest payment is offered.
-  // The payment month from Settings → Payment schedule (1–2 Dec can still be November), and the month after it.
+  // "This month" from the payment schedule (during a month's extra days, still that month), and the month after it.
   const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
   const months = payPageMonths(payMonth, firstMonth);
   const monthParam = isPickableMonth(one(sp.month), payMonth) ? one(sp.month) : payMonth;
@@ -95,7 +95,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
         description={t("Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.", { period: periodLabel })}
         actions={
           <div className="flex flex-wrap justify-end gap-2">
-            <ExportUnpaidButton />
+            <ExportUnpaidButton month={monthParam} />
             <ExportPdfButton />
             <UploadButton />
             <ResidentFormButton options={formOptions} />

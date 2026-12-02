@@ -10,12 +10,16 @@ import { moveGrade, setGradeActive, deleteGrade } from "./actions";
 import { MoveButtons } from "@/components/ui/move-buttons";
 import type { Grade } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { residentCounts } from "@/lib/resident-counts";
 
 
 export async function GradesSection() {
   const supabase = await createClient();
   const t = await getT();
-  const { data, error } = await supabase.from("grades").select("id, name, sort_order, is_active, created_at").order("sort_order").order("name");
+  const [{ data, error }, total] = await Promise.all([
+    supabase.from("grades").select("id, name, sort_order, is_active, created_at").order("sort_order").order("name"),
+    residentCounts(supabase, "grade"),
+  ]);
   const rows = (data ?? []) as Grade[];
 
   return (
@@ -33,15 +37,17 @@ export async function GradesSection() {
             columns={[
               { label: t("Order"), sortable: true, width: "8rem", noClip: true },
               { label: t("Grade"), sortable: true, cellClassName: "font-semibold text-slate-900" },
-              { label: t("Status"), sortable: true },
+              { label: t("Total students"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
+              { label: t("Status"), sortable: true, width: "7rem" },
               { label: t("Actions"), width: "12rem", noClip: true, className: "text-right" },
             ]}
             rows={rows.map((g, i) => ({
               key: g.id,
-              values: [i, g.name, g.is_active],
+              values: [i, g.name, total(g.name), g.is_active],
               cells: [
                 <MoveButtons key="o" position={i + 1} first={i === 0} last={i === rows.length - 1} onMove={moveGrade.bind(null, g.id)} />,
                 g.name,
+                total(g.name),
                 <StatusBadge key="s" status={g.is_active ? "active" : "inactive"} />,
                 <div key="a" className="flex justify-end gap-1">
                   <GradeFormButton grade={g} />

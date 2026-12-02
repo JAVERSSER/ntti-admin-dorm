@@ -10,6 +10,7 @@ import { useT } from "@/i18n/client";
 export interface RoomPerson {
   id: string;
   full_name: string;
+  phone?: string | null;
   degree: string | null;
   major: string | null;
   grade: string | null;
@@ -54,6 +55,11 @@ export function RoomPeopleButton({ room, people }: { room: string; people: RoomP
                   <span className="mt-0.5 w-5 shrink-0 text-right text-xs text-slate-400">{i + 1}</span>
                   <div className="min-w-0">
                     <div className="font-medium text-slate-900">{p.full_name}</div>
+                    {p.phone && (
+                      <a href={`tel:${p.phone.replace(/[^0-9+]/g, "")}`} className="text-xs tabular-nums text-blue-600 hover:underline">
+                        {p.phone}
+                      </a>
+                    )}
                     {(detail || p.institution) && (
                       <div className="text-xs text-slate-500">{[detail, p.institution].filter(Boolean).join(" — ")}</div>
                     )}

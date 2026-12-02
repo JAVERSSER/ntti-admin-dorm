@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { NAV } from "./nav";
 import { cn } from "@/components/ui/cn";
-import { SignOutButton } from "./sign-out-button";
+import { ProfileMenu } from "./sign-out-button";
 import { useT } from "@/i18n/client";
 import { PrefsControls } from "@/i18n/prefs";
 import { BackgroundRefresh } from "@/components/ui/background-refresh";
@@ -118,16 +118,7 @@ export function AppShell({
           </div>
           <div className="flex items-center gap-1 sm:gap-3">
             <PrefsControls />
-            <Link href="/settings" className="flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-slate-50">
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium text-slate-900">{admin.name}</p>
-                <p className="text-xs text-slate-500">{t(admin.role === "super_admin" ? "Super admin" : "Administrator")}</p>
-              </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
-                {initials}
-              </span>
-            </Link>
-            <SignOutButton />
+            <ProfileMenu admin={admin} initials={initials} />
           </div>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>

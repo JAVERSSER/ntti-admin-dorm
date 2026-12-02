@@ -29,7 +29,7 @@ export function BackgroundRefresh() {
     lastRef.current = Date.now();
     const busy = () => {
       if (document.visibilityState !== "visible" || !navigator.onLine || pendingRef.current) return true;
-      if (document.querySelector("dialog[open]")) return true;
+      if (document.querySelector("[data-modal], .select-layer")) return true;
       const el = document.activeElement as HTMLElement | null;
       return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
     };

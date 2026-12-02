@@ -32,7 +32,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const sp = await searchParams;
   // Payments older than PAYMENT_RETENTION_MONTHS (60) are deleted automatically.
   after(() => cleanupOldPayments().catch(() => {}));
-  // The payment month from Settings → Payment schedule (1–2 Dec can still be November), and the month after it.
+  // "This month" from the payment schedule (during a month's extra days, still that month), and the month after it.
   const [payMonth, firstMonth] = await Promise.all([getPayMonth(), getFirstPaymentMonth()]);
   const months = payPageMonths(payMonth, firstMonth);
   const monthParam = one(sp.month) || payMonth;
@@ -89,7 +89,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
 
   return (
     <>
-      <PageHeader title={t("Payments")} description={t("Payment screenshots submitted by residents · paying for {period}", { period: periodLabel })} actions={
+      <PageHeader title={t("Payments")} back={{ href: "/overview", label: t("Overview") }} description={t("Payment screenshots submitted by residents · paying for {period}", { period: periodLabel })} actions={
           <>
             <RecordCashButton options={cashOptions} />
             <Link

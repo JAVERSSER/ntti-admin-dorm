@@ -142,15 +142,35 @@ export function addDays(ymd: string, n: number): string {
 }
 
 /**
- * The months a payment window may count for, given its open and close dates: the open
- * date's month, or the month after it (e.g. 25 Nov → 5 Dec can pay for November or
- * December). The window must close in the paid month or the month after it, so the
- * month after is offered only when the window closes in that month or later.
+ * The default schedule as admins think of it (Settings → Payment schedule): each month is
+ * its calendar month (December = 1–31 December), and
+ * - graceDays: students can still pay for it this many days after it ends (2 = December
+ *   can be paid until 2 January; on 1–2 January December and January are both open);
+ * - payAhead: students can also pay next month early, so this month and next month are
+ *   open at the same time (December then opens on 1 November).
  */
-export function payForChoices(opens: string, closes: string | null): string[] {
-  const first = opens.slice(0, 7);
-  const second = shiftMonth(first, 1);
-  return !closes || closes.slice(0, 7) >= second ? [first, second] : [first];
+export type SimpleSchedule = { graceDays: number; payAhead: boolean };
+
+/** The extra-days choices the form offers. */
+export const GRACE_CHOICES = [0, 1, 2, 3, 5, 7];
+
+/** Most extra days a month can have (the window closes in the month after it). */
+export const GRACE_MAX = 28;
+
+/** The saved rule for a simple schedule. */
+export function ruleFromSimple({ graceDays, payAhead }: SimpleSchedule): Omit<PaymentDefault, "note"> {
+  const opensIn = payAhead ? "previous" : "same";
+  return graceDays === 0
+    ? { opensDay: 1, opensIn, closesDay: 31, closesIn: "same" }
+    : { opensDay: 1, opensIn, closesDay: graceDays, closesIn: "next" };
+}
+
+/** The simple schedule a saved rule is, or null when it was set as some other rule (e.g. the 2nd → the 2nd). */
+export function simpleFromRule(def: Omit<PaymentDefault, "note">): SimpleSchedule | null {
+  if (def.opensDay !== 1) return null;
+  const payAhead = def.opensIn === "previous";
+  if (def.closesIn === "same") return def.closesDay === 31 ? { graceDays: 0, payAhead } : null;
+  return def.closesDay >= 1 && def.closesDay <= GRACE_MAX ? { graceDays: def.closesDay, payAhead } : null;
 }
 
 /** The windows of `count` months starting at `from` (YYYY-MM), each its own dates or the default. */
@@ -177,15 +197,4 @@ export function scheduleWarnings(windows: PaymentPeriod[]): ScheduleWarning[] {
     else if (b.opens > addDays(a.closes, 1)) out.push({ kind: "gap", before: a.month, after: b.month, from: addDays(a.closes, 1), to: addDays(b.opens, -1) });
   }
   return out;
-}
-
-/** How many months Settings → Payment schedule lists (Coming months, and the default schedule's month choices). */
-export const COMING_MONTHS = 6;
-
-/** The most months Coming months can list after "Add month" (dates can be saved up to 24 months ahead). */
-export const MAX_COMING_MONTHS = 24;
-
-/** The months listed under Coming months: the payment month residents are in now and the ones after it. */
-export function comingMonths(payMonth: string): string[] {
-  return Array.from({ length: COMING_MONTHS }, (_, i) => shiftMonth(payMonth, i));
 }

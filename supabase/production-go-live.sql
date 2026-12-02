@@ -35,6 +35,7 @@ declare
 begin
   for r in
     select * from (values
+      ('app_settings',        'payment_qr_enabled',   '20261202200000_payment_qr_switch.sql'),
       ('payment_submissions', 'manual_method',        '20261202000000_manual_payments.sql'),
       ('payment_submissions', 'receipt_no',           '20261201900000_cash_receipt_no.sql'),
       ('payment_submissions', 'is_cash',              '20261201800000_cash_payments.sql'),
@@ -60,10 +61,6 @@ begin
       and column_name = 'qr_image' and is_nullable = 'NO'
   ) then
     missing := missing || E'\n  - 20261202100000_drop_qr_image.sql';
-  end if;
-
-  if not exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'payment_schedule_history') then
-    missing := missing || E'\n  - 20261201500000_payment_schedule_history.sql';
   end if;
 
   if missing <> '' then

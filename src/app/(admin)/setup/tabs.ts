@@ -1,4 +1,5 @@
 export const SETUP_TABS = [
+  { key: "residents", label: "Residents" },
   { key: "rooms", label: "Rooms" },
   { key: "schools", label: "Schools" },
   { key: "degrees", label: "Degrees" },
@@ -9,5 +10,5 @@ export const SETUP_TABS = [
 export type SetupTab = (typeof SETUP_TABS)[number]["key"];
 
 export function toSetupTab(v: unknown): SetupTab {
-  return SETUP_TABS.find((t) => t.key === v)?.key ?? "rooms";
+  return SETUP_TABS.find((t) => t.key === v)?.key ?? "residents";
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { formatMonth } from "@/lib/format";
 import { EXPENSE_CATEGORIES } from "@/lib/validation";
 import { ExcelJS, addTable, addTotalRow } from "@/lib/xlsx";
+import { monthlySummary, type SummaryPayment, type SummaryResident } from "@/lib/monthly-summary";
 import type { DormExpense } from "@/lib/types";
 
 export const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.value, c.label])) as Record<string, string>;
@@ -38,4 +39,41 @@ export function addExpenseSheets(wb: ExcelJS.Workbook, expenses: DormExpense[], 
     );
     addTotalRow(ws, 3, [4]);
   }
+}
+
+/**
+ * "Monthly summary" sheet: total due, students paid / not paid, collected, spent and remaining
+ * for each month, oldest first, with a total row for all months. Same numbers as the Expenses page.
+ */
+export function addMonthlySummarySheet(
+  wb: ExcelJS.Workbook,
+  expenses: Pick<DormExpense, "for_month" | "amount">[],
+  payments: SummaryPayment[],
+  residents: SummaryResident[],
+  fee: number | null,
+  name = "Monthly summary",
+) {
+  const { months } = monthlySummary(expenses, payments, residents, fee);
+  const rows = [...months]
+    .reverse()
+    .map((r) => [formatMonth(`${r.month}-01`), r.residents, fee ? r.due : null, r.paidCount, r.notPaidCount, r.collected, r.spent, r.remaining]);
+
+  const ws = addTable(
+    wb,
+    name,
+    [
+      { header: "Month", width: 18 },
+      { header: "Residents", width: 12 },
+      { header: "Total due", width: 16, money: true },
+      { header: "Students paid", width: 15 },
+      { header: "Students not paid", width: 18 },
+      { header: "Collected", width: 16, money: true },
+      { header: "Spent", width: 16, money: true },
+      { header: "Remaining", width: 16, money: true },
+    ],
+    rows,
+  );
+  if (rows.length) addTotalRow(ws, 1, [2, 3, 4, 5, 6, 7, 8]).getCell(1).value = "All months";
+  else ws.addRow(["No payments or expenses yet"]);
+  return ws;
 }

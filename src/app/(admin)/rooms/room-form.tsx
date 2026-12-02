@@ -44,6 +44,7 @@ export function RoomFormButton({ room }: { room?: Room }) {
       >
         <form
           id={formId}
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             run(room?.id ?? null, new FormData(e.currentTarget));
@@ -51,6 +52,9 @@ export function RoomFormButton({ room }: { room?: Room }) {
         >
           <Field label={t("Room name")} htmlFor={`${formId}-name`} required error={fieldErrors.name} hint={t("e.g. A101")}>
             <Input id={`${formId}-name`} name="name" defaultValue={room?.name} maxLength={40} required autoFocus />
+          </Field>
+          <Field label={t("Phone")} htmlFor={`${formId}-phone`} error={fieldErrors.phone} hint={t("Optional, e.g. 012 345 678")}>
+            <Input id={`${formId}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="off" defaultValue={room?.phone ?? ""} maxLength={30} invalid={!!fieldErrors.phone} />
           </Field>
         </form>
       </Modal>

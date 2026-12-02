@@ -1,12 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { fetchAll } from "@/lib/supabase/fetch-all";
 import { todayLocal } from "@/lib/format";
-import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
-import { matchPayments, nameKey, type PayState, type SubmissionLite } from "@/lib/match";
-import { monthlyFee } from "@/lib/money";
-import type { DormResident } from "@/lib/types";
+import { loadUnpaid } from "@/lib/unpaid-residents";
 
 /** Text of the list. Edit here if the wording changes. */
 const TEXT = {
@@ -18,7 +13,6 @@ const TEXT = {
   rejected: "បង់ខុស / ត្រូវបដិសេធ",
   total: "សរុប",
   people: "នាក់",
-  owed: "ប្រាក់ត្រូវបង់សរុប",
   printed: "កាលបរិច្ឆេទ",
   allPaid: "និស្សិតទាំងអស់បានបង់ប្រាក់រួចហើយ",
 };
@@ -31,11 +25,6 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-const same = (value: string | null, filter: string) => (value ?? "").trim().toLowerCase() === filter.trim().toLowerCase();
-
-/** Who counts as not paid: the same as the "Not paid" card on the Residents page (no payment, or rejected). */
-const NOT_PAID: PayState[] = ["unpaid", "rejected"];
-
 /**
  * Residents who have not paid for a month, on A4 pages ready for the browser's "Save as PDF",
  * to post in the residents' Telegram group. Also offers the same list as plain text to paste
@@ -44,53 +33,14 @@ const NOT_PAID: PayState[] = ["unpaid", "rejected"];
 export async function GET(req: NextRequest) {
   if (!(await getCurrentAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const sp = req.nextUrl.searchParams;
-  const monthParam = sp.get("month") ?? "";
-  const payMonth = await getPayMonth();
-  const month = isPickableMonth(monthParam, payMonth) ? monthParam : payMonth;
-  const room = sp.get("room") ?? "";
-  const school = sp.get("school") ?? "";
-  const grade = sp.get("grade") ?? "";
-  const degree = sp.get("degree") ?? "";
-  const major = sp.get("major") ?? "";
-  const q = nameKey(sp.get("q") ?? "");
-
-  const supabase = await createClient();
-  const [residentsRes, subsRes, fee, settingsRes] = await Promise.all([
-    fetchAll<DormResident>(() => supabase.from("dorm_residents").select("*").eq("is_active", true).order("room").order("full_name").order("id")),
-    fetchAll<SubmissionLite>(() =>
-      supabase.from("payment_submissions").select("id, room, student_name, status, created_at, amount").eq("for_month", `${month}-01`).order("id"),
-    ),
-    monthlyFee(supabase),
-    supabase.from("app_settings").select("dormitory_name").eq("id", 1).maybeSingle(),
-  ]);
-  const error = residentsRes.error ?? subsRes.error;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  // Match against every resident, so a payment is never credited to the wrong person because of a filter.
-  const { result } = matchPayments(residentsRes.data, subsRes.data);
-
-  const rows = residentsRes.data
-    .filter((r) => {
-      if (!NOT_PAID.includes(result.get(r.id)?.state ?? "unpaid")) return false;
-      if (room && r.room !== room) return false;
-      if (school && !same(r.institution, school)) return false;
-      if (grade && !same(r.grade, grade)) return false;
-      if (degree && !same(r.degree, degree)) return false;
-      if (major && !same(r.major, major)) return false;
-      if (q && !nameKey(r.full_name).includes(q)) return false;
-      return true;
-    })
-    .sort((a, b) => a.room.localeCompare(b.room, "en", { numeric: true }) || a.full_name.localeCompare(b.full_name, "km"));
+  const list = await loadUnpaid(req.nextUrl.searchParams);
+  if ("error" in list) return NextResponse.json({ error: list.error }, { status: 500 });
+  const { month, rows } = list;
 
   const [y, m] = month.split("-").map(Number);
   const monthLabel = `${TEXT.month}${KM_MONTHS[m - 1]} ${TEXT.year}${km(y)}`;
   const [ty, tm, td] = todayLocal().split("-");
   const today = `${km(td)}/${km(tm)}/${km(ty)}`;
-  const dorm = settingsRes.data?.dormitory_name ?? "";
-  const owed = fee ? fee * rows.length : 0;
-  const owedLabel = fee ? `$${owed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "";
-  const feeLabel = fee ? `$${fee.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "";
 
   // Rooms with several people get one room cell spanning their rows, so the list reads room by room.
   const roomSpan = new Map<string, number>();
@@ -98,7 +48,7 @@ export async function GET(req: NextRequest) {
   const body = rows
     .map((r, i) => {
       const firstOfRoom = i === 0 || rows[i - 1].room !== r.room;
-      const rejected = result.get(r.id)?.state === "rejected";
+      const rejected = r.rejected;
       return `<tr${firstOfRoom && i > 0 ? ' class="new-room"' : ""}>
   <td class="no">${km(i + 1)}</td>
   <td class="name">${esc(r.full_name)}</td>
@@ -114,11 +64,11 @@ export async function GET(req: NextRequest) {
   for (const r of rows) (byRoom.get(r.room) ?? byRoom.set(r.room, []).get(r.room)!).push(r.full_name);
   const message = [
     `📢 ${TEXT.title}`,
-    `${monthLabel}${dorm ? ` · ${dorm}` : ""}`,
+    monthLabel,
     "",
     ...[...byRoom].map(([name, people]) => `🏠 ${name}: ${people.join(", ")}`),
     "",
-    `${TEXT.total}: ${km(rows.length)} ${TEXT.people}${owedLabel ? ` · ${TEXT.owed}: ${owedLabel}` : ""}`,
+    `${TEXT.total}: ${km(rows.length)} ${TEXT.people}`,
   ].join("\n");
   const messageJson = JSON.stringify(message).replace(/</g, "\\u003c");
 
@@ -141,7 +91,6 @@ export async function GET(req: NextRequest) {
   .latin { font-family: Calibri, Arial, sans-serif; }
 
   .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 16mm 16mm; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
-  .dorm { text-align: center; font-size: 11pt; color: #333; }
   .title { margin-top: 6px; text-align: center; }
   .title .muol { font-size: 14pt; line-height: 2.1; color: #b91c1c; }
   .summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 8px; font-size: 11pt; }
@@ -189,14 +138,12 @@ export async function GET(req: NextRequest) {
   <span class="hint">${rows.length} resident(s) not paid · In the print dialog choose “Save as PDF”, paper A4, margins “Default”. Then send the PDF to the Telegram group.</span>
 </div>
 <section class="page">
-  ${dorm ? `<div class="dorm">${esc(dorm)}</div>` : ""}
   <div class="title">
     <div class="muol">${TEXT.title}</div>
     <div class="muol">${monthLabel}</div>
   </div>
   <div class="summary">
-    <span>${TEXT.total}: <b>${km(rows.length)}</b> ${TEXT.people}${feeLabel ? ` × <span class="latin">${feeLabel}</span>` : ""}</span>
-    ${owedLabel ? `<span>${TEXT.owed}: <b class="latin">${owedLabel}</b></span>` : ""}
+    <span>${TEXT.total}: <b>${km(rows.length)}</b> ${TEXT.people}</span>
   </div>
   <div class="note" id="note-out"></div>
   ${

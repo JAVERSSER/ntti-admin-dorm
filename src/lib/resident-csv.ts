@@ -3,13 +3,23 @@
  * the same columns, with the same names, in the same order, and no extra columns.
  * Used in the browser (instant check before uploading) and on the server (the real check).
  */
-export const RESIDENT_COLUMNS = ["room", "full_name", "degree", "major", "grade", "institution", "note"] as const;
+export const RESIDENT_COLUMNS = ["room", "full_name", "phone", "degree", "major", "grade", "institution", "note"] as const;
 export type ResidentColumn = (typeof RESIDENT_COLUMNS)[number];
+
+/** The sample's columns before "phone" was added; such files are still accepted and leave phone numbers as they are. */
+const OLD_RESIDENT_COLUMNS: readonly ResidentColumn[] = RESIDENT_COLUMNS.filter((c) => c !== "phone");
+
+/** The columns a file uses: the current layout, or the old one without "phone". */
+export function residentColumnsOf(table: string[][]): readonly ResidentColumn[] {
+  const header = trimEnd(table[0] ?? []).map(norm);
+  return header.length === OLD_RESIDENT_COLUMNS.length && header.every((h, i) => h === OLD_RESIDENT_COLUMNS[i]) ? OLD_RESIDENT_COLUMNS : RESIDENT_COLUMNS;
+}
 
 /** What each column means, shown in the Upload dialog. */
 export const RESIDENT_COLUMN_HELP: Record<ResidentColumn, { required: boolean; help: string }> = {
   room: { required: true, help: "Room name, e.g. A101" },
   full_name: { required: true, help: "Student's full name" },
+  phone: { required: false, help: "Phone number, e.g. 012 345 678" },
   degree: { required: false, help: "e.g. Bachelor's degree" },
   major: { required: false, help: "e.g. Information Technology" },
   grade: { required: false, help: "e.g. Year 1" },
@@ -40,6 +50,8 @@ export function checkResidentTable(table: string[][], t: Translate): string | nu
   if (table.length === 0) return t("Rejected: the file is empty.");
   const header = trimEnd(table[0]).map(norm);
   const expected = RESIDENT_COLUMNS.join(", ");
+  const columns = residentColumnsOf(table);
+  if (columns !== RESIDENT_COLUMNS) return checkRows(table, columns, t);
 
   const extra = header.filter((h) => !(RESIDENT_COLUMNS as readonly string[]).includes(h));
   const missing = RESIDENT_COLUMNS.filter((c) => !header.includes(c));
@@ -57,15 +69,20 @@ export function checkResidentTable(table: string[][], t: Translate): string | nu
     return t("Rejected: the columns are in the wrong order. The first row must be exactly: {columns}", { columns: expected });
   }
 
+  return checkRows(table, RESIDENT_COLUMNS, t);
+}
+
+/** Row count and width, once the header is known to be right. */
+function checkRows(table: string[][], columns: readonly ResidentColumn[], t: Translate): string | null {
   const rows = table.slice(1);
   if (rows.length === 0) return t("Rejected: the file has no students. Add one student per row under the first row.");
   if (rows.length > MAX_RESIDENT_ROWS) return t("Rejected: too many rows (max {n}).", { n: MAX_RESIDENT_ROWS.toLocaleString("en-US") });
 
-  const tooWide = rows.map((r, i) => (trimEnd(r).length > RESIDENT_COLUMNS.length ? i + 2 : 0)).filter(Boolean);
+  const tooWide = rows.map((r, i) => (trimEnd(r).length > columns.length ? i + 2 : 0)).filter(Boolean);
   if (tooWide.length) {
     return t("Rejected: row(s) {rows} have more cells than the {n} columns in the sample. Remove the extra cells, or put text with commas in quotes.", {
       rows: `${tooWide.slice(0, 5).join(", ")}${tooWide.length > 5 ? "…" : ""}`,
-      n: RESIDENT_COLUMNS.length,
+      n: columns.length,
     });
   }
   return null;

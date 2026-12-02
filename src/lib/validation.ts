@@ -12,8 +12,13 @@ export const institutionSchema = z.object({
   is_active: z.coerce.boolean().default(true),
 });
 
+/** An optional phone number: digits, spaces, + - ( ). Empty means none. */
+const phoneField = () =>
+  z.preprocess(emptyToNull, z.string().trim().max(30).regex(/^\+?[0-9][0-9 ()-]*$/, "Phone: numbers only, e.g. 012 345 678").nullable());
+
 export const roomSchema = z.object({
   name: z.preprocess(trimmed, z.string().min(1, "Room name is required").max(40)),
+  phone: phoneField(),
 });
 
 const optionalText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable());
@@ -21,6 +26,8 @@ const optionalText = (max: number) => z.preprocess(emptyToNull, z.string().trim(
 export const residentSchema = z.object({
   room: z.preprocess(trimmed, z.string().min(1, "Room is required").max(40)),
   full_name: z.preprocess(trimmed, z.string().min(2, "Name is too short").max(120)),
+  // Optional so an older upload file without this column leaves phone numbers as they are.
+  phone: phoneField().optional(),
   // Optional so an older CSV without this column leaves degrees as they are.
   degree: optionalText(80).optional(),
   grade: optionalText(40),

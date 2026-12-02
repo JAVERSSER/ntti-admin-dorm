@@ -1,10 +1,56 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "./cn";
 import { useT } from "@/i18n/client";
 
+const noop = () => () => {};
+
+/** Open modals, oldest first: Escape and Tab belong to the last one (a confirm opened from a form). */
+const stack: symbol[] = [];
+
+/**
+ * Lock the page behind the modal. `overflow: hidden` on <html> alone is ignored for touch
+ * scrolling by iOS Safari and some Android browsers, so the body is pinned in place and the
+ * scroll position is put back on close. Nested modals keep the first lock.
+ */
+let locks = 0;
+let unlockPage: (() => void) | null = null;
+function lockScroll() {
+  if (locks++ === 0) {
+    const { body, documentElement: html } = document;
+    const y = window.scrollY || html.scrollTop || 0;
+    const before = [html.style.overflow, body.style.position, body.style.top, body.style.left, body.style.right, body.style.width];
+    html.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${y}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    unlockPage = () => {
+      [html.style.overflow, body.style.position, body.style.top, body.style.left, body.style.right, body.style.width] = before;
+      window.scrollTo(0, y);
+    };
+  }
+  return () => {
+    if (--locks === 0) {
+      unlockPage?.();
+      unlockPage = null;
+    }
+  };
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * A centred pop-up box over a dimmed page. A plain fixed overlay drawn into <body> (not a
+ * native <dialog>), with its layout in globals.css (.modal-overlay / .modal-panel), so it
+ * works the same in old and new Safari, Chrome, Edge, Firefox, Samsung Internet and phone
+ * browsers such as Vivo's. Escape, a click on the dimmed area or the X close it.
+ * Open modals carry data-modal, so other code can tell one is open.
+ */
 export function Modal({
   open,
   onClose,
@@ -22,53 +68,116 @@ export function Modal({
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
+  const panel = useRef<HTMLDivElement>(null);
+  // Always call the latest onClose from the key handler without re-running the effect.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  // Portals need document.body: only after the first render in the browser.
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
 
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (!open) return;
+    const me = Symbol("modal");
+    stack.push(me);
+    const opener = document.activeElement as HTMLElement | null;
+    const unlock = lockScroll();
+
+    // Focus the field marked autoFocus if there is one, else the box itself.
+    const raf = requestAnimationFrame(() => {
+      const p = panel.current;
+      if (p && !p.contains(document.activeElement)) p.focus();
+    });
+
+    function onKey(e: KeyboardEvent) {
+      if (stack[stack.length - 1] !== me || e.defaultPrevented) return;
+      if (e.key === "Escape" || e.key === "Esc") {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      // Keep Tab inside the box while it is open.
+      if (e.key === "Tab" && panel.current) {
+        const items = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+        if (items.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || active === panel.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    document.addEventListener("keydown", onKey);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("keydown", onKey);
+      const i = stack.indexOf(me);
+      if (i !== -1) stack.splice(i, 1);
+      unlock();
+      // Back to the button that opened it, if it is still on the page.
+      if (opener && document.contains(opener)) {
+        try {
+          opener.focus({ preventScroll: true });
+        } catch {
+          opener.focus();
+        }
+      }
+    };
   }, [open]);
 
-  return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        // A confirm modal opened from inside this one must not close this one too.
-        if (e.target !== ref.current) return;
-        e.preventDefault();
-        onClose();
+  if (!open || !mounted) return null;
+
+  return createPortal(
+    <div
+      data-modal=""
+      className="modal-overlay"
+      // A press that starts and ends on the dimmed area closes it (not a text selection that ends there).
+      onMouseDown={(e) => {
+        (e.currentTarget as HTMLElement).dataset.down = e.target === e.currentTarget ? "1" : "";
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        const startedOutside = (e.currentTarget as HTMLElement).dataset.down !== "";
+        if (e.target === e.currentTarget && startedOutside) closeRef.current();
       }}
-      className={cn(
-        // Modals are often rendered inside table cells (whitespace-nowrap, text-right, cell colors);
-        // reset inherited text styles so content wraps and aligns normally.
-        "m-auto w-[calc(100%-2rem)] whitespace-normal break-words rounded-xl border border-slate-200 bg-surface p-0 text-left text-sm font-normal text-slate-700 shadow-xl backdrop:bg-black/50",
-        size === "sm" && "max-w-sm",
-        size === "md" && "max-w-lg",
-        size === "lg" && "max-w-2xl",
-        size === "xl" && "max-w-4xl",
-      )}
     >
-      {open && (
-        <div className="flex max-h-[85vh] flex-col">
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-              {description && <div className="mt-1 text-sm text-slate-500">{description}</div>}
-            </div>
-            <button onClick={onClose} className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label={t("Close")}>
-              <X className="h-5 w-5" />
-            </button>
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className={cn(
+          "modal-panel whitespace-normal break-words rounded-xl border border-slate-200 bg-surface text-left text-sm font-normal text-slate-700 shadow-xl outline-none",
+          size === "sm" && "max-w-sm",
+          size === "md" && "max-w-lg",
+          size === "lg" && "max-w-2xl",
+          size === "xl" && "max-w-4xl",
+        )}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+            {description && <div className="mt-1 text-sm text-slate-500">{description}</div>}
           </div>
-          {children && <div className="overflow-y-auto px-5 py-4">{children}</div>}
-          {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
+          <button type="button" onClick={() => closeRef.current()} className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label={t("Close")}>
+            <X className="h-5 w-5" />
+          </button>
         </div>
-      )}
-    </dialog>
+        {children && <div className="modal-body px-5 py-4">{children}</div>}
+        {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
   );
 }

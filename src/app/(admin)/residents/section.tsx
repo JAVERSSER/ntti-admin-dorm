@@ -1,0 +1,57 @@
+import { createClient } from "@/lib/supabase/server";
+import { SectionBar } from "../setup/section-bar";
+import { ErrorNotice } from "@/components/ui/empty-state";
+import { gradeNames } from "@/lib/grades";
+import { degreeNames } from "@/lib/degrees";
+import { majorNames } from "@/lib/majors";
+import { ResidentFormButton, type ResidentFormOptions } from "./resident-form";
+import { UploadButton } from "./upload";
+import { ExportExcelButton, ExportPdfButton } from "./export-pdf-button";
+import { ResidentsRoster } from "./roster";
+import type { DormResident } from "@/lib/types";
+import { getT } from "@/i18n/server";
+
+/** Setup → Residents: the student list only (add, edit, move out, delete), no payment information. */
+export async function ResidentsSection() {
+  const supabase = await createClient();
+  const t = await getT();
+  const [{ data, error }, roomsRes, schoolsRes, grades, degrees, majors] = await Promise.all([
+    supabase.from("dorm_residents").select("*").order("room").order("full_name").limit(2000),
+    supabase.from("rooms").select("name, is_active").order("name"),
+    supabase.from("institutions").select("code, name, is_active").order("code"),
+    gradeNames(supabase, true),
+    degreeNames(supabase, true),
+    majorNames(supabase, true),
+  ]);
+  const rows = (data ?? []) as DormResident[];
+
+  // Same choices as the form on the Residents page: active entries of the other Setup lists.
+  const formOptions: ResidentFormOptions = {
+    rooms: (roomsRes.data ?? []).filter((r) => r.is_active).map((r) => r.name as string),
+    degrees,
+    majors,
+    grades,
+    schools: (schoolsRes.data ?? [])
+      .filter((s) => s.is_active)
+      .map((s) => ({ value: s.code as string, label: `${s.code} — ${s.name}` })),
+  };
+  const rooms = [...new Set([...(roomsRes.data ?? []).map((r) => r.name as string), ...rows.map((r) => r.room)])].sort();
+
+  return (
+    <>
+      <SectionBar
+        description={t("The students living in the dorm. Add, edit, move out or delete a student here.")}
+        actions={
+          <>
+            <ExportExcelButton />
+            <ExportPdfButton />
+            <UploadButton />
+            <ResidentFormButton options={formOptions} />
+          </>
+        }
+      />
+      {error && <ErrorNotice message={error.message} />}
+      <ResidentsRoster rows={rows} rooms={rooms} formOptions={formOptions} />
+    </>
+  );
+}

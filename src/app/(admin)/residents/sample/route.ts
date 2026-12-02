@@ -10,7 +10,7 @@ import { gradeNames } from "@/lib/grades";
 export const runtime = "nodejs";
 
 /** Column widths of the "Students" sheet, in the order of RESIDENT_COLUMNS. */
-const WIDTHS = [10, 26, 20, 26, 10, 14, 36];
+const WIDTHS = [10, 26, 16, 20, 26, 10, 14, 36];
 
 /**
  * The sample file for Upload, as Excel in Khmer font: the "Students" sheet has the exact header row and
@@ -38,8 +38,8 @@ export async function GET() {
     "Students",
     RESIDENT_COLUMNS.map((c, i) => ({ header: c, width: WIDTHS[i] })),
     [
-      [pick(rooms, 0, "A101"), "សុខ ដារា", pick(degrees, 0, "Bachelor's degree"), pick(majors, 0, "Information Technology"), pick(grades, 0, "Year 1"), "NTTI", ""],
-      [pick(rooms, 1, "A102"), "Chan Sophea", pick(degrees, 1, "Bachelor's degree"), pick(majors, 1, "Accounting"), pick(grades, 1, "Year 2"), "NTTI", "Example row: replace with your students"],
+      [pick(rooms, 0, "A101"), "សុខ ដារា", "012 345 678", pick(degrees, 0, "Bachelor's degree"), pick(majors, 0, "Information Technology"), pick(grades, 0, "Year 1"), "NTTI", ""],
+      [pick(rooms, 1, "A102"), "Chan Sophea", "", pick(degrees, 1, "Bachelor's degree"), pick(majors, 1, "Accounting"), pick(grades, 1, "Year 2"), "NTTI", "Example row: replace with your students"],
     ],
   );
   // Keep what people type as text (e.g. room "001" stays "001", not 1).

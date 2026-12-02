@@ -5,6 +5,8 @@ import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonPager, Ske
 export default function Loading() {
   return (
     <SkeletonPage>
+      {/* The "< Overview" back link above the title. */}
+      <div className="mb-2 flex h-5 items-center"><Bone className="h-4 w-20" /></div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <div className="flex h-7 items-center sm:h-8"><Bone className="h-6 w-32 rounded-md sm:h-7" /></div>

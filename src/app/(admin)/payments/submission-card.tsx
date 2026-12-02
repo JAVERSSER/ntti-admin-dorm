@@ -104,7 +104,7 @@ export function PaymentDetail({
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
-      if (document.querySelectorAll("dialog[open]").length > 1) return;
+      if (document.querySelectorAll("[data-modal], .select-layer").length > 1) return;
       const go = e.key === "ArrowLeft" ? onPrev : onNext;
       if (!go) return;
       e.preventDefault();

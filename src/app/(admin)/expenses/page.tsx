@@ -1,27 +1,28 @@
 import Link from "next/link";
-import { ArrowDownCircle, Scale, Wallet } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { currentMonth, formatDate, formatMonth, monthOptions, sanitizeSearch } from "@/lib/format";
-import { formatUsd, monthlyFee, paidAmount } from "@/lib/money";
+import { formatDate, formatMonth, monthOptions, sanitizeSearch } from "@/lib/format";
+import { formatUsd, monthlyFee } from "@/lib/money";
 import { EXPENSE_CATEGORIES } from "@/lib/validation";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
+import { buttonClasses } from "@/components/ui/button";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { Badge } from "@/components/ui/badge";
-import { StatCard } from "@/components/ui/stat-card";
 import { EmptyState, ErrorNotice } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { MonthSelect } from "../payments/month-select";
 import { ExpenseFormButton } from "./expense-form";
 import { deleteExpense } from "./actions";
-import type { DormExpense, PaymentSubmission } from "@/lib/types";
+import type { DormExpense } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { getPayMonth } from "@/lib/pay-month";
+import { fetchAll } from "@/lib/fetch-all";
+import { monthlySummary, type SummaryPayment, type SummaryResident } from "@/lib/monthly-summary";
+import { TBody, Td, Th, Tr } from "@/components/ui/table";
 
 const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.value, c.label])) as Record<string, string>;
-
-/** Bar colours for the category breakdown, biggest category first. */
-const CATEGORY_BAR = ["bg-blue-500", "bg-emerald-500", "bg-amber-400", "bg-violet-500", "bg-rose-400", "bg-slate-400"];
 
 function one(v: string | string[] | undefined): string {
   return typeof v === "string" ? v : "";
@@ -30,8 +31,10 @@ function one(v: string | string[] | undefined): string {
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const sp = await searchParams;
   const months = monthOptions(24);
-  const monthParam = one(sp.month) || currentMonth();
-  const month = monthParam === "all" || months.some((m) => m.value === monthParam) ? monthParam : currentMonth();
+  // "This month" from the payment schedule, the same month Overview and Payments open on.
+  const payMonth = await getPayMonth().then((m) => (months.some((o) => o.value === m) ? m : months[0].value));
+  const monthParam = one(sp.month) || payMonth;
+  const month = monthParam === "all" || months.some((m) => m.value === monthParam) ? monthParam : payMonth;
   const category = one(sp.category);
   const q = sanitizeSearch(one(sp.q));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Phnom_Penh" }).format(new Date());
@@ -43,76 +46,113 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   if (EXPENSE_CATEGORIES.some((c) => c.value === category)) list = list.eq("category", category);
   if (q) list = list.or(`title.ilike.%${q}%,note.ilike.%${q}%`);
 
-  // Money collected in the same month, to show what is left after spending.
-  let paymentsQ = supabase.from("payment_submissions").select("status, amount").eq("status", "approved");
-  if (month !== "all") paymentsQ = paymentsQ.eq("for_month", `${month}-01`);
-
-  const [listRes, paymentsRes, fee] = await Promise.all([
+  const [listRes, fee, allExpensesRes, allPaymentsRes, residentsRes] = await Promise.all([
     list.order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
-    paymentsQ.limit(5000),
     monthlyFee(supabase),
+    // Every month, for the monthly summary (not affected by the filters).
+    fetchAll<Pick<DormExpense, "id" | "for_month" | "amount">>((from, to) =>
+      supabase.from("dorm_expenses").select("id, for_month, amount").order("id").range(from, to),
+    ),
+    // Every status: a pending payment means "not unpaid", like on the Residents page.
+    fetchAll<SummaryPayment>((from, to) =>
+      supabase.from("payment_submissions").select("id, for_month, room, student_name, status, created_at, amount").order("id").range(from, to),
+    ),
+    fetchAll<SummaryResident>((from, to) =>
+      supabase.from("dorm_residents").select("id, room, full_name, is_active, created_at").eq("is_active", true).order("id").range(from, to),
+    ),
   ]);
   const rows = (listRes.data ?? []) as DormExpense[];
-  const spent = rows.reduce((sum, r) => sum + Number(r.amount), 0);
-  const collected = ((paymentsRes.data ?? []) as Pick<PaymentSubmission, "status" | "amount">[]).reduce((s, r) => s + paidAmount(r, fee), 0);
-  const balance = collected - spent;
   const periodLabel = month === "all" ? t("All months") : t.date(formatMonth(`${month}-01`));
   const filtered = Boolean(q || category);
 
-  // Spent per category, biggest first; each one links to the same view filtered by it.
-  const byCategory = EXPENSE_CATEGORIES.map((c) => ({
-    ...c,
-    total: rows.filter((r) => r.category === c.value).reduce((sum, r) => sum + Number(r.amount), 0),
-  }))
-    .filter((c) => c.total > 0)
-    .sort((a, b) => b.total - a.total);
-  const categoryHref = (value: string) => {
+  // Residents, due, paid / not paid, collected, spent and remaining for each month, newest first, plus all months.
+  const { months: summary, total: summaryTotal } = monthlySummary(allExpensesRes.data, allPaymentsRes.data, residentsRes.data, fee);
+  const monthHref = (m: string) => {
     const p = new URLSearchParams();
-    if (month !== currentMonth()) p.set("month", month);
+    if (m !== payMonth) p.set("month", m);
+    if (category) p.set("category", category);
     if (q) p.set("q", one(sp.q));
-    p.set("category", value);
-    return `/expenses?${p}`;
+    const qs = p.toString();
+    return qs ? `/expenses?${qs}` : "/expenses";
   };
 
   return (
     <>
       <PageHeader
         title={t("Expenses")}
+        back={{ href: "/overview", label: t("Overview") }}
         description={t("Money spent on the dormitory · {period}", { period: periodLabel })}
         actions={
           <div className="flex flex-wrap gap-2">
-            <ExpenseFormButton months={months} defaultMonth={month === "all" ? currentMonth() : month} today={today} />
+            {/* Whole workbook, every month: Monthly summary, Total (month × category), one sheet per month. */}
+            <a href="/expenses/export-excel" download className={buttonClasses("secondary")}>
+              <FileSpreadsheet className="h-4 w-4" aria-hidden />
+              {t("Export Excel")}
+            </a>
+            <ExpenseFormButton months={months} defaultMonth={month === "all" ? payMonth : month} today={today} />
           </div>
         }
       />
       {listRes.error && <ErrorNotice message={listRes.error.message} />}
 
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label={t("Collected")} value={formatUsd(collected)} icon={<Wallet className="h-5 w-5" />} accent="green" hint={t("Approved payments · {period}", { period: periodLabel })} />
-        <StatCard label={t("Spent")} value={formatUsd(spent)} icon={<ArrowDownCircle className="h-5 w-5" />} accent="red" hint={filtered ? t("Matching the filters") : t(rows.length === 1 ? "{n} expense" : "{n} expenses", { n: rows.length })} />
-        <StatCard label={t("Balance")} value={formatUsd(balance)} icon={<Scale className="h-5 w-5" />} accent={balance < 0 ? "amber" : "blue"} hint={t(balance < 0 ? "Spent more than collected" : "Collected − spent")} />
-      </div>
-
-      {!category && spent > 0 && (
-        <Card className="mb-6 p-4">
-          <p className="text-sm font-semibold text-slate-900">{t("Spent by category")}</p>
-          <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-            {byCategory.map((c, i) => (
-              <div key={c.value} className={CATEGORY_BAR[i % CATEGORY_BAR.length]} style={{ width: `${(c.total / spent) * 100}%` }} />
-            ))}
+      {summary.length > 0 && (
+        <Card className="mb-6">
+          <div className="px-4 pt-4">
+            <p className="text-sm font-semibold text-slate-900">{t("Monthly summary")}</p>
+            <p className="text-xs text-slate-500">{t("Total due, students paid and not paid, spent and remaining each month, and for all months")}</p>
           </div>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {byCategory.map((c, i) => (
-              <li key={c.value}>
-                <Link href={categoryHref(c.value)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50">
-                  <span className={`h-2.5 w-2.5 rounded-full ${CATEGORY_BAR[i % CATEGORY_BAR.length]}`} />
-                  <span className="font-medium text-slate-900">{t(c.label)}</span>
-                  <span className="tabular-nums text-slate-600">{formatUsd(c.total)}</span>
-                  <span className="tabular-nums text-slate-400">{Math.round((c.total / spent) * 100)}%</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {/* About 6 months tall; older months scroll inside. Header and the All months row stay in view. */}
+          <div className={`mt-3 overflow-auto ${fee ? "max-h-[28.5rem]" : "max-h-[22.5rem]"}`}>
+            <table className="min-w-full divide-y divide-slate-200 text-sm">
+              <thead className="sticky top-0 z-10 bg-slate-50">
+                <tr>
+                  <Th>{t("Month")}</Th>
+                  <Th className="text-right">{t("Total due")}</Th>
+                  <Th className="text-right">{t("Students paid")}</Th>
+                  <Th className="text-right">{t("Students not paid")}</Th>
+                  <Th className="text-right">{t("Collected")}</Th>
+                  <Th className="text-right">{t("Spent")}</Th>
+                  <Th className="text-right">{t("Remaining")}</Th>
+                </tr>
+              </thead>
+              <TBody>
+                {summary.map((r) => (
+                  <Tr key={r.month} className={r.month === month ? "bg-blue-50/60" : undefined}>
+                    <Td>
+                      <Link href={monthHref(r.month)} className="font-medium text-slate-900 hover:underline">
+                        {t.date(formatMonth(`${r.month}-01`))}
+                      </Link>
+                    </Td>
+                    <Td className="text-right tabular-nums">
+                      {fee ? formatUsd(r.due) : "—"}
+                      {fee ? <span className="block text-xs font-normal text-slate-400">{r.residents} × {formatUsd(fee)}</span> : null}
+                    </Td>
+                    <Td className="text-right tabular-nums">{r.paidCount}</Td>
+                    <Td className={`text-right tabular-nums ${r.notPaidCount > 0 ? "text-amber-600" : ""}`}>{r.notPaidCount}</Td>
+                    <Td className="text-right tabular-nums">{formatUsd(r.collected)}</Td>
+                    <Td className="text-right tabular-nums">{formatUsd(r.spent)}</Td>
+                    <Td className={`text-right font-semibold tabular-nums ${r.remaining < 0 ? "text-red-600" : "text-slate-900"}`}>{formatUsd(r.remaining)}</Td>
+                  </Tr>
+                ))}
+              </TBody>
+              {/* Solid slate-50 under the row, so the highlight (see-through in dark mode) never shows rows scrolling behind. */}
+              <tfoot className="sticky bottom-0 z-10 bg-slate-50 shadow-[0_-1px_0_0_var(--color-slate-200)]">
+                <tr className={`font-semibold ${month === "all" ? "bg-blue-50/60" : ""}`}>
+                  <Td>
+                    <Link href={monthHref("all")} className="text-slate-900 hover:underline">
+                      {t("All months")}
+                    </Link>
+                  </Td>
+                  <Td className="text-right tabular-nums text-slate-900">{fee ? formatUsd(summaryTotal.due) : "—"}</Td>
+                  <Td className="text-right tabular-nums text-slate-900">{summaryTotal.paidCount}</Td>
+                  <Td className="text-right tabular-nums text-slate-900">{summaryTotal.notPaidCount}</Td>
+                  <Td className="text-right tabular-nums text-slate-900">{formatUsd(summaryTotal.collected)}</Td>
+                  <Td className="text-right tabular-nums text-slate-900">{formatUsd(summaryTotal.spent)}</Td>
+                  <Td className={`text-right tabular-nums ${summaryTotal.remaining < 0 ? "text-red-600" : "text-slate-900"}`}>{formatUsd(summaryTotal.remaining)}</Td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </Card>
       )}
 

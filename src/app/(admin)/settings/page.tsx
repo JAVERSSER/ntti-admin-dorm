@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Trash2, UserCheck, UserX } from "lucide-react";
+import { AlertTriangle, Power, PowerOff, Trash2, UserCheck, UserX } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { closedDaysToday, formatDateTime, monthOptions } from "@/lib/format";
@@ -9,9 +9,9 @@ import { SortableTable } from "@/components/ui/sortable-table";
 import { StatusBadge, Badge } from "@/components/ui/badge";
 import { ErrorNotice } from "@/components/ui/empty-state";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { ClosedMessageForm, DefaultScheduleForm, EditAdminButton, ExportReportForm, MonthlyFeeForm, NewAdminButton, ComingMonths, ScheduleHistory, type HistoryEntry } from "./forms";
+import { ClosedMessageForm, DefaultScheduleForm, EditAdminButton, ExportReportForm, MonthlyFeeForm, NewAdminButton } from "./forms";
 import { currentPayMonth, monthName, openMonths, parseDefault, parsePeriods, scheduleWarnings, shiftMonth, upcomingWindows } from "@/lib/payment-periods";
-import { deleteAdmin, setAdminActive } from "./actions";
+import { deleteAdmin, setAdminActive, setPaymentQrEnabled } from "./actions";
 import type { Admin, AppSettings } from "@/lib/types";
 import { getT } from "@/i18n/server";
 
@@ -19,12 +19,10 @@ import { getT } from "@/i18n/server";
 export default async function SettingsPage() {
   const supabase = await createClient();
   const t = await getT();
-  const [me, { data: settings, error }, { data: admins }, { data: history, error: historyError }] = await Promise.all([
+  const [me, { data: settings, error }, { data: admins }] = await Promise.all([
     requireAdmin(),
     supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
     supabase.from("admins").select("*").order("created_at"),
-    // Every schedule change (kept for good); empty until its migration has run.
-    supabase.from("payment_schedule_history").select("id, action, month, opens, closes, rule, admin_id, created_at").order("created_at", { ascending: false }).limit(100),
   ]);
   const isSuper = me.role === "super_admin";
   const fee = (settings as AppSettings | null)?.monthly_fee_usd;
@@ -38,24 +36,32 @@ export default async function SettingsPage() {
   // "This month" is the payment month residents are in now, which follows the schedule
   // (with "3rd → 3rd of the next month", 1 December is still November).
   const payMonth = currentPayMonth(today, periods, def);
-  // The admin's own schedules (each replaces the default for one month), oldest first.
-  const scheduleItems = periods.map((p) => ({ month: p.month, opens: p.opens, closes: p.closes, note: p.note ?? null }));
   const payableNow = openMonths(today, periods, def);
-  const openToday = payableNow.length > 0;
+  // Settings → Payment QR: when off, residents cannot make new payment QRs (missing column = on).
+  const qrEnabled = (settings as AppSettings | null)?.payment_qr_enabled !== false;
+  const openToday = qrEnabled && payableNow.length > 0;
   // Any days no month can be paid over the next 6 payment months (from the month before,
   // so a gap leading into this month shows too): flagged on the "Payments today" tile.
-  const adminName = new Map(((admins ?? []) as Admin[]).map((a) => [a.id, a.username ?? a.email]));
-  const historyRows: HistoryEntry[] = ((history ?? []) as (Omit<HistoryEntry, "admin" | "at"> & { admin_id: string | null; created_at: string })[]).map((h) => ({
-    id: h.id,
-    action: h.action,
-    month: h.month,
-    opens: h.opens,
-    closes: h.closes,
-    rule: h.rule,
-    admin: h.admin_id ? (adminName.get(h.admin_id) ?? null) : null,
-    at: formatDateTime(h.created_at),
-  }));
   const warnings = scheduleWarnings(upcomingWindows(shiftMonth(payMonth, -1), 7, periods, def));
+
+  // Turns new payment QRs off (or back on), after a confirmation.
+  const qrSwitch = (
+    <ConfirmAction
+      action={setPaymentQrEnabled.bind(null, !qrEnabled)}
+      title={t(qrEnabled ? "Turn off payment QR?" : "Turn on payment QR?")}
+      description={t(
+        qrEnabled
+          ? "Residents will not be able to make new payment QRs until you turn it on again. QRs already shown are still recorded when paid."
+          : "Residents will be able to make payment QRs again during the payment schedule.",
+      )}
+      confirmLabel={t(qrEnabled ? "Turn off" : "Turn on")}
+      confirmVariant={qrEnabled ? "danger" : "primary"}
+      variant={qrEnabled ? "secondary" : "primary"}
+      size="sm"
+    >
+      {qrEnabled ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />} {t(qrEnabled ? "Turn off" : "Turn on")}
+    </ConfirmAction>
+  );
 
   return (
     <>
@@ -63,16 +69,35 @@ export default async function SettingsPage() {
       {error && <ErrorNotice message={error.message} />}
 
       {/* At a glance: what residents see today. */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+      {/* Today: what residents see right now, with the Payment QR switch. */}
+      {!qrEnabled && (
+        <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950/40">
+          <p className="flex items-center gap-2 text-sm font-semibold text-red-800 dark:text-red-300">
+            <AlertTriangle className="h-4 w-4 shrink-0" /> {t("Payment QR is off: residents cannot pay right now.")}
+          </p>
+          {qrSwitch}
+        </div>
+      )}
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="flex flex-col rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
           <p className="text-xs font-medium text-slate-500">{t("Monthly fee")}</p>
           <p className={`mt-1 text-xl font-bold ${monthlyFee ? "text-slate-900" : "text-amber-700 dark:text-amber-400"}`}>{monthlyFee ? `$${monthlyFee.toFixed(2)}` : t("Not set")}</p>
+          <a href="#payment" className="mt-auto pt-2 text-xs font-medium text-blue-700 hover:underline dark:text-blue-400">{t("Change")} ›</a>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+        <div className="flex flex-col rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
           <p className="text-xs font-medium text-slate-500">{t("Payments today")}</p>
           <p className={`mt-1 text-xl font-bold ${openToday ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{openToday ? t("Open") : t("Closed")}</p>
           {openToday && <p className="mt-0.5 text-xs text-slate-500">{t("For: {months}", { months: payableNow.map((m) => t.date(monthName(m))).join(", ") })}</p>}
-          {warnings.length > 0 && <p className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">{t("Schedule needs checking")}</p>}
+          {!qrEnabled && <p className="mt-0.5 text-xs text-slate-500">{t("Payment QR is turned off")}</p>}
+          {warnings.length > 0 && <a href="#schedule" className="mt-auto pt-2 text-xs font-medium text-amber-700 hover:underline dark:text-amber-400">{t("Schedule needs checking")} ›</a>}
+        </div>
+        <div id="payment-qr" className="flex flex-col rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+          <p className="text-xs font-medium text-slate-500" title={t("Turn this off to stop residents from making new payment QRs, e.g. when payments cannot be seen in the admin. They see that payments are closed, with the message below. QRs already shown are still recorded when paid.")}>
+            {t("Payment QR")}
+          </p>
+          <p className={`mt-1 text-xl font-bold ${qrEnabled ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{t(qrEnabled ? "On" : "Off")}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{t(qrEnabled ? "Residents can make payment QRs." : "No new payment QRs.")}</p>
+          {qrEnabled && <div className="mt-auto pt-2">{qrSwitch}</div>}
         </div>
       </div>
 
@@ -100,18 +125,11 @@ export default async function SettingsPage() {
         />
         <CardBody>
           <div className="space-y-6">
-            <DefaultScheduleForm key={JSON.stringify(rawDefault ?? null)} value={def} builtIn={rawDefault == null} exampleMonth={payMonth} periods={periods} />
-            {historyError && (
-              <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:text-amber-400">
-                {t("Schedule changes are saved, but their history is not kept yet. Run the migration 20261201500000_payment_schedule_history.sql in Supabase to keep it.")}
-              </p>
-            )}
-            <ComingMonths key={payMonth} payMonth={payMonth} today={today} items={scheduleItems} def={def} />
+            <DefaultScheduleForm key={JSON.stringify(rawDefault ?? null)} value={def} builtIn={rawDefault == null} periods={periods} today={today} />
             <ClosedMessageForm
               key={(settings as AppSettings | null)?.payment_closed_message ?? ""}
               saved={(settings as AppSettings | null)?.payment_closed_message?.trim() || null}
             />
-            <ScheduleHistory rows={historyRows} />
           </div>
         </CardBody>
       </Card>

@@ -29,6 +29,8 @@ export interface AppSettings {
   payment_closed_message?: string | null;
   /** Payment schedule every month follows; null = built-in (1st of the month before → last day of the month). */
   payment_default?: unknown;
+  /** false = residents cannot make new payment QRs (Settings → Payment QR); missing = on. */
+  payment_qr_enabled?: boolean | null;
   updated_at: string;
 }
 
@@ -44,6 +46,8 @@ export interface Institution {
 export interface Room {
   id: string;
   name: string;
+  /** Missing until the room phone migration is run. */
+  phone?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -113,6 +117,7 @@ export interface DormResident {
   id: string;
   room: string;
   full_name: string;
+  phone: string | null;
   degree: string | null;
   major: string | null;
   grade: string | null;

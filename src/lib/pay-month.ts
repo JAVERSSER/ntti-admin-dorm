@@ -5,8 +5,10 @@ import { PAYMENT_RETENTION_MONTHS } from "@/lib/cleanup";
 import { currentPayMonth, parseDefault, parsePeriods, shiftMonth } from "@/lib/payment-periods";
 
 /**
- * The payment month residents are in today, from Settings → Payment schedule (not the
- * calendar): with "the 3rd → the 2nd of the next month", 1–2 December is still November.
+ * "This month" on the admin pages (Overview, Payments, Residents, Expenses): the payment month
+ * residents are in today, from Settings → Payment schedule, the same as on the payment form.
+ * Each month is its calendar month, so this is normally today's month; during the extra days
+ * after a month ends it is still that month (with 3 extra days, 1–3 January is December).
  * Falls back to the calendar month if the settings cannot be read.
  */
 export async function getPayMonth(): Promise<string> {

@@ -200,13 +200,6 @@ export function ResidentsBoard({
     <>
       <div className={"mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
         <StatCard label={t("Residents")} value={formatNumber(active.length)} icon={<Users className="h-5 w-5" />} accent="blue" hint={periodLabel} onClick={() => choosePay("")} selected={onList && !pay} />
-        <StatCard
-          label={t("Total due")}
-          value={fee ? formatUsd(money.due) : "—"}
-          icon={<Coins className="h-5 w-5" />}
-          accent="slate"
-          hint={fee ? `${formatNumber(active.length)} × ${formatUsd(fee)} · ${t("{amount} remaining", { amount: formatUsd(money.remaining) })}` : t("Set the monthly fee in Settings")}
-        />
         <StatCard label={t("Paid")} value={formatNumber(counts.paid)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" hint={t("{amount} collected", { amount: formatUsd(money.paid) })} onClick={() => choosePay("paid")} selected={onList && pay === "paid"} />
         <StatCard
           label={t("Not paid")}
@@ -216,6 +209,13 @@ export function ResidentsBoard({
           hint={counts.rejected ? t("+ {n} rejected, must pay again", { n: counts.rejected }) : t("No payment sent yet")}
           onClick={() => choosePay("notpaid")}
           selected={onList && pay === "notpaid"}
+        />
+        <StatCard
+          label={t("Total due")}
+          value={fee ? formatUsd(money.due) : "—"}
+          icon={<Coins className="h-5 w-5" />}
+          accent="slate"
+          hint={fee ? `${formatNumber(active.length)} × ${formatUsd(fee)} · ${t("{amount} remaining", { amount: formatUsd(money.remaining) })}` : t("Set the monthly fee in Settings")}
         />
       </div>
 
@@ -293,6 +293,7 @@ export function ResidentsBoard({
                   r.room,
                   <>
                     <div className="font-medium text-slate-900">{r.full_name}</div>
+                    {r.phone && <div className="text-xs tabular-nums text-slate-500">{r.phone}</div>}
                     {r.note && <div className="text-xs text-slate-500">{r.note}</div>}
                   </>,
                   <>
@@ -332,7 +333,7 @@ export function ResidentsBoard({
 }
 
 /** Edit / move out / delete buttons, shared by the table and the phone cards. */
-function ResidentActions({ r, formOptions }: { r: ResidentRow; formOptions: ResidentFormOptions }) {
+export function ResidentActions({ r, formOptions }: { r: DormResident; formOptions: ResidentFormOptions }) {
   const t = useT();
   return (
       <div className="flex justify-end gap-1">
@@ -394,6 +395,7 @@ function ResidentCard({ r, periodLabel, formOptions }: { r: ResidentRow; periodL
             {t("Room {room}", { room: r.room })}
             {r.grade && ` · ${r.grade}`}
           </p>
+          {r.phone && <p className="truncate text-xs tabular-nums text-slate-500">{r.phone}</p>}
           {r.institution && <p className="truncate text-xs text-slate-500">{r.institution}</p>}
           {(r.major || r.degree) && <p className="truncate text-xs text-slate-500">{[r.degree, r.major].filter(Boolean).join(" · ")}</p>}
         </div>

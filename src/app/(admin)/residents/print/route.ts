@@ -14,7 +14,7 @@ const HEADER = {
   title: "បញ្ជីរាយនាមនិស្សិតស្នាក់នៅ",
   yearPrefix: "ឆ្នាំសិក្សាថ្មី",
   room: "បន្ទប់លេខ",
-  cols: ["ល.រ", "ឈ្មោះនិស្សិត", "សាលារៀន", "ឆ្នាំសិក្សា"],
+  cols: ["ល.រ", "ឈ្មោះនិស្សិត", "លេខទូរស័ព្ទ", "សាលារៀន", "ឆ្នាំសិក្សា"],
 };
 
 const KM_DIGITS = "០១២៣៤៥៦៧៨៩";
@@ -92,6 +92,7 @@ export async function GET(req: NextRequest) {
           (r, i) => `<tr>
   <td class="no">${i + 1}</td>
   <td class="name">${esc(r.full_name)}</td>
+  <td class="phone">${esc(r.phone ?? "")}</td>
   <td class="school">${esc(r.institution ?? "")}</td>
   <td class="grade">${esc(gradeLabel(r.grade))}</td>
 </tr>`,
@@ -112,7 +113,7 @@ export async function GET(req: NextRequest) {
   </div>
   <h2 class="room"><span class="muol">${HEADER.room}</span> <span class="latin">${esc(name)}</span></h2>
   <table>
-    <colgroup><col style="width:8%"><col style="width:30%"><col style="width:37%"><col style="width:25%"></colgroup>
+    <colgroup><col style="width:7%"><col style="width:29%"><col style="width:19%"><col style="width:26%"><col style="width:19%"></colgroup>
     <thead><tr>${HEADER.cols.map((c) => `<th class="muol">${c}</th>`).join("")}</tr></thead>
     <tbody>
 ${body}
@@ -156,6 +157,7 @@ ${body}
   th { font-size: 11pt; padding: 4px 6px; }
   td { font-size: 12pt; height: 26px; }
   td.no { font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+  td.phone { font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; white-space: nowrap; }
   td.school { font-family: Calibri, Arial, sans-serif; font-size: 9pt; }
   tr { break-inside: avoid; }
 

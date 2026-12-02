@@ -8,7 +8,7 @@ import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
 import { residentSchema } from "@/lib/validation";
 import { parseCsv } from "@/lib/csv";
 import { readFirstSheet } from "@/lib/xlsx";
-import { RESIDENT_COLUMNS, checkResidentTable, unguardCell } from "@/lib/resident-csv";
+import { checkResidentTable, residentColumnsOf, unguardCell } from "@/lib/resident-csv";
 import type { ActionResult } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { syncResidentLists } from "@/lib/resident-lists";
@@ -26,6 +26,7 @@ export async function saveResident(id: string | null, formData: FormData): Promi
       : await supabase.from("dorm_residents").insert(input);
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/residents");
+    revalidatePath("/setup");
     revalidatePath("/overview");
     return { ok: true, message: id ? "Resident updated." : "Resident added." };
   });
@@ -38,6 +39,7 @@ export async function setResidentActive(id: string, active: boolean): Promise<Ac
     const { error } = await supabase.from("dorm_residents").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/residents");
+    revalidatePath("/setup");
     revalidatePath("/overview");
     return { ok: true, message: active ? "Resident moved back in." : "Resident marked as moved out." };
   });
@@ -51,6 +53,7 @@ export async function deleteResident(id: string): Promise<ActionResult> {
     const { error } = await supabase.from("dorm_residents").delete().eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/residents");
+    revalidatePath("/setup");
     revalidatePath("/overview");
     return { ok: true, message: "Resident deleted." };
   });
@@ -90,7 +93,7 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
       const missingSheet = isXlsx && (table as { found?: boolean }).found === false;
       return { ok: false, error: missingSheet ? t("Rejected: the “Students” sheet is missing. Put your students in the “Students” sheet of the sample file (don't delete or rename it), then upload again.") : layoutError };
     }
-    const columns = RESIDENT_COLUMNS;
+    const columns = residentColumnsOf(table);
 
     const parsed: z.infer<typeof residentSchema>[] = [];
     const problems: string[] = [];
@@ -139,6 +142,7 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
     }
 
     revalidatePath("/residents");
+    revalidatePath("/setup");
     revalidatePath("/overview");
     return {
       ok: true,

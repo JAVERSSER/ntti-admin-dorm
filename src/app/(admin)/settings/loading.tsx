@@ -31,26 +31,22 @@ function FieldBones({ control, inner }: { control: string; inner?: ReactNode }) 
   );
 }
 
-/** Same as Button size="sm" secondary with an icon and a word (Edit, Delete, Reset to default). */
-function SmallButton({ width }: { width: string }) {
-  return <div className={`h-8 ${width} rounded-lg border border-slate-300 bg-surface`} />;
-}
-
 // Monthly fee / Payments today tiles, Payment card (current fee + fee form), Payment schedule card
-// (default schedule, coming months, closed message, history), Export report card (header only:
+// (default schedule, closed message), Export report card (header only:
 // month select + button), then the Administrators table.
 export default function Loading() {
   return (
     <SkeletonPage>
       <SkeletonHeader buttons={0} />
 
-      {/* At a glance: label + text-xl value. */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        {[0, 1].map((i) => (
+      {/* Today: Monthly fee, Payments today, Payment QR (label, text-xl value, small line). */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
           <div key={i} className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
             <div className="flex h-4 items-center"><Bone className="h-3 w-24 bg-slate-200/60" /></div>
             <div className="mt-1 flex h-7 items-center"><Bone className="h-6 w-20" /></div>
-            {i === 1 && <div className="mt-0.5 flex h-4 items-center"><Bone className="h-3 w-32 bg-slate-100" /></div>}
+            <div className="mt-0.5 flex h-4 items-center"><Bone className="h-3 w-32 bg-slate-100" /></div>
+            {i === 2 && <div className="mt-2 h-8 w-24 rounded-lg border border-slate-300 bg-surface" />}
           </div>
         ))}
       </div>
@@ -100,49 +96,10 @@ export default function Loading() {
             </div>
           </div>
 
-          {/* Coming months: title + Reset to default, then one row per month. */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="flex h-5 items-center"><Bone className="h-4 w-28" /></div>
-                <div className="flex h-4 items-center"><Bone className="h-3 w-56 max-w-[60vw] bg-slate-100" /></div>
-              </div>
-              <SmallButton width="w-36" />
-            </div>
-            <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <li key={i} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex h-5 items-center gap-1.5">
-                      <Bone className="h-4 w-24" />
-                      <div className="h-5 w-14 rounded-full bg-slate-100" />
-                      {i === 0 && <div className="h-5 w-16 rounded-full bg-emerald-100/70" />}
-                    </div>
-                    <div className="flex h-5 items-center"><Bone className="h-3.5 w-52 max-w-[60vw] bg-slate-100" /></div>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <SmallButton width="w-16" />
-                    <SmallButton width="w-20" />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
           {/* Message when payment time has ended: label, 2-line textarea, hint, Save. */}
           <div className="space-y-3 rounded-lg border border-slate-200 p-4">
             <FieldBones control="h-16 w-full rounded-lg border border-slate-200 bg-slate-50" />
             <div className="h-10 w-20 rounded-lg border border-slate-300 bg-surface" />
-          </div>
-
-          {/* History (folded). */}
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3">
-            <div className="flex h-5 items-center gap-2">
-              <div className="h-4 w-4 rounded bg-slate-200/80" />
-              <Bone className="h-4 w-16" />
-              <div className="h-5 w-7 rounded-full bg-slate-100" />
-            </div>
-            <div className="h-4 w-4 rounded bg-slate-100" />
           </div>
         </div>
       </SkeletonCard>

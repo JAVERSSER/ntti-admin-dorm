@@ -1,7 +1,7 @@
 import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonStats, SkeletonTable } from "@/components/ui/skeleton";
 
 // Same layout as the Residents page: header with Export not paid / Export PDF / Upload / Add resident,
-// the Residents / Total due / Paid / Not paid boxes (one per row on phones), then the payment tabs,
+// the Residents / Paid / Not paid / Total due boxes (one per row on phones), then the payment tabs,
 // filters (Month, Room, School, More filters) and the residents list: cards on phones, the table from md up.
 export default function Loading() {
   return (
