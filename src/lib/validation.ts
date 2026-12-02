@@ -130,10 +130,12 @@ export const EXPENSE_CATEGORIES = [
 ] as const;
 
 export const expenseSchema = z.object({
-  category: z.enum(["security", "cleaning", "utilities", "repair", "equipment", "other"], "Choose a category"),
+  // A built-in key ("security", …) or a category typed by hand; expense-categories.ts maps typed built-in names to their key.
+  category: z.preprocess(trimmed, z.string("Choose a category").min(1, "Choose a category").max(60, "Category: at most 60 letters")),
   title: z.preprocess(trimmed, z.string().min(2, "Describe the expense").max(160)),
   amount: z.coerce.number("Enter an amount").min(0.01, "Enter an amount").max(1000000),
   for_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month").transform((m) => `${m}-01`),
   spent_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
+  payee_name: optionalText(120),
   note: optionalText(500),
 });

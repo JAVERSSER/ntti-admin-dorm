@@ -20,6 +20,8 @@ export interface MonthSummary {
   /** Active residents with no payment, or only a rejected one, that month. */
   notPaidCount: number;
   collected: number;
+  /** Total due minus collected, never below 0 (0 when the fee is not set). */
+  owed: number;
   spent: number;
   remaining: number;
 }
@@ -27,7 +29,7 @@ export interface MonthSummary {
 const ymInPhnomPenh = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Phnom_Penh" }).format(new Date(iso)).slice(0, 7);
 
 /**
- * Residents, total due, students paid, students not paid, collected, spent and remaining for each month that has
+ * Residents, total due, students paid, students not paid, collected, still owed, spent and remaining for each month that has
  * payments or expenses, newest first, plus the all-months total.
  *
  * Not paid uses today's active residents (the app keeps no move-out history), and leaves a
@@ -64,6 +66,7 @@ export function monthlySummary(
       paidCount: new Set(approved.map((s) => nameKey(s.student_name))).size,
       notPaidCount: living.filter((r) => NOT_PAID.includes(result.get(r.id)?.state ?? "unpaid")).length,
       collected,
+      owed: fee ? Math.max(0, living.length * fee - collected) : 0,
       spent,
       remaining: collected - spent,
     };
@@ -76,10 +79,11 @@ export function monthlySummary(
       paidCount: a.paidCount + r.paidCount,
       notPaidCount: a.notPaidCount + r.notPaidCount,
       collected: a.collected + r.collected,
+      owed: a.owed + r.owed,
       spent: a.spent + r.spent,
       remaining: a.remaining + r.remaining,
     }),
-    { residents: 0, due: 0, paidCount: 0, notPaidCount: 0, collected: 0, spent: 0, remaining: 0 },
+    { residents: 0, due: 0, paidCount: 0, notPaidCount: 0, collected: 0, owed: 0, spent: 0, remaining: 0 },
   );
   return { months, total };
 }

@@ -20,6 +20,8 @@ export type SortColumn = {
   width?: string;
   /** With `fit`: never cut this column's cells (e.g. Actions buttons). */
   noClip?: boolean;
+  /** Show the row's place in the list (1, 2, 3…) instead of its cell, so the numbers stay in order after sorting. */
+  rowNumber?: boolean;
 };
 
 export type SortRow = {
@@ -200,7 +202,7 @@ export function SortableTable({ columns, rows, fit = true }: { columns: SortColu
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-surface">
-          {sorted.map((r) => (
+          {sorted.map((r, rowIndex) => (
             <tr key={r.key} className="hover:bg-slate-50/70">
               {r.cells.map((cell, i) => {
                 const clip = fitted && !columns[i]?.noClip;
@@ -216,7 +218,7 @@ export function SortableTable({ columns, rows, fit = true }: { columns: SortColu
                       columns[i]?.cellClassName,
                     )}
                   >
-                    {cell}
+                    {columns[i]?.rowNumber ? rowIndex + 1 : cell}
                   </td>
                 );
               })}

@@ -185,16 +185,6 @@ export function ResidentsBoard({
   }
   const choosePay = (next: PayFilter) => chooseView(next);
 
-  const view: PayFilter | "moved" = showMoved ? "moved" : pay;
-  const tabs: { value: PayFilter | "moved"; label: string; count: number }[] = [
-    { value: "", label: t("All"), count: active.length },
-    { value: "paid", label: t("Paid"), count: counts.paid },
-    { value: "pending", label: t("Pending"), count: counts.pending },
-    { value: "notpaid", label: t("Not paid"), count: counts.unpaid },
-    { value: "rejected", label: t("Rejected"), count: counts.rejected },
-    { value: "moved", label: t("Moved out"), count: moved.length },
-  ];
-
   const onList = !showMoved;
   return (
     <>
@@ -222,30 +212,6 @@ export function ResidentsBoard({
       {notice}
 
       <Card>
-        {/* Payment state and moved-out list as tabs: every choice visible, one click. */}
-        <div role="tablist" aria-label={t("Payment")} className="flex gap-1 overflow-x-auto border-b border-slate-100 px-4 pt-3">
-          {tabs.map((tab) => {
-            const on = view === tab.value || (view === "owing" && (tab.value === "notpaid" || tab.value === "rejected"));
-            return (
-              <button
-                key={tab.value || "all"}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => chooseView(tab.value)}
-                className={cn(
-                  "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition",
-                  on ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800",
-                )}
-              >
-                {tab.label}
-                <span className={cn("rounded-full px-1.5 text-xs tabular-nums", on ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500")}>
-                  {formatNumber(tab.count)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
         <FilterBar
           local
           searchPlaceholder={t("Search name or room…")}

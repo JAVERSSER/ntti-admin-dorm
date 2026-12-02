@@ -6,18 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { useAction } from "@/components/ui/use-action";
-import { EXPENSE_CATEGORIES } from "@/lib/validation";
+import { SelectOrType } from "@/components/ui/select-or-type";
+import { categoryLabel, isBuiltinCategory } from "@/lib/expense-categories";
 import { saveExpense } from "./actions";
 import type { DormExpense } from "@/lib/types";
 import { useT } from "@/i18n/client";
 
 export function ExpenseFormButton({
   expense,
+  categories,
   months,
   defaultMonth,
   today,
 }: {
   expense?: DormExpense;
+  /** Categories to offer: built-in keys and the ones typed on earlier expenses. */
+  categories: string[];
   months: { value: string; label: string }[];
   /** YYYY-MM preselected for a new expense. */
   defaultMonth: string;
@@ -62,31 +66,42 @@ export function ExpenseFormButton({
             run(expense?.id ?? null, new FormData(e.currentTarget));
           }}
         >
-          <Field label={t("Category")} htmlFor={`${formId}-category`} required error={fieldErrors.category}>
-            <Select id={`${formId}-category`} name="category" defaultValue={expense?.category ?? "security"} required>
-              {EXPENSE_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>{t(c.label)}</option>
-              ))}
-            </Select>
+          {/* Same order as the list's columns: Name → Category → Remark → Amount; then date, month and note. */}
+          <Field label={t("Name")} htmlFor={`${formId}-payee_name`} error={fieldErrors.payee_name} hint={t("Who was paid (optional)")}>
+            <Input id={`${formId}-payee_name`} name="payee_name" defaultValue={expense?.payee_name ?? ""} maxLength={120} autoComplete="off" />
           </Field>
-          <Field label={t("What was it for?")} htmlFor={`${formId}-title`} required error={fieldErrors.title} hint={t("e.g. Security guard salary, Cleaning staff, New water filter")}>
+          <Field label={t("Category")} htmlFor={`${formId}-category`} required error={fieldErrors.category}>
+            {/* Pick one, or "Type another…" to add a new category. */}
+            <SelectOrType
+              id={`${formId}-category`}
+              name="category"
+              options={categories.map((c) => ({ value: c, label: isBuiltinCategory(c) ? t(categoryLabel(c)) : c }))}
+              defaultValue={expense?.category ?? "security"}
+              placeholder={t("— Choose a category —")}
+              typePlaceholder={t("Type a new category, e.g. Internet")}
+              maxLength={60}
+              invalid={!!fieldErrors.category}
+              required
+            />
+          </Field>
+          <Field label={t("Remark")} htmlFor={`${formId}-title`} required error={fieldErrors.title} hint={t("e.g. Security guard salary, Cleaning staff, New water filter")}>
             <Input id={`${formId}-title`} name="title" defaultValue={expense?.title} maxLength={160} required />
           </Field>
+          <Field label={t("Amount (USD)")} htmlFor={`${formId}-amount`} required error={fieldErrors.amount}>
+            <Input id={`${formId}-amount`} name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={expense ? Number(expense.amount) : undefined} required />
+          </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label={t("Amount (USD)")} htmlFor={`${formId}-amount`} required error={fieldErrors.amount}>
-              <Input id={`${formId}-amount`} name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={expense ? Number(expense.amount) : undefined} required />
-            </Field>
             <Field label={t("Date spent")} htmlFor={`${formId}-spent_on`} required error={fieldErrors.spent_on}>
               <Input id={`${formId}-spent_on`} name="spent_on" type="date" defaultValue={expense?.spent_on ?? today} required />
             </Field>
+            <Field label={t("For month")} htmlFor={`${formId}-for_month`} required error={fieldErrors.for_month} hint={t("The month this money is counted against")}>
+              <Select id={`${formId}-for_month`} name="for_month" defaultValue={expense?.for_month.slice(0, 7) ?? defaultMonth} required>
+                {months.map((m) => (
+                  <option key={m.value} value={m.value}>{t.date(m.label)}</option>
+                ))}
+              </Select>
+            </Field>
           </div>
-          <Field label={t("For month")} htmlFor={`${formId}-for_month`} required error={fieldErrors.for_month} hint={t("The month this money is counted against")}>
-            <Select id={`${formId}-for_month`} name="for_month" defaultValue={expense?.for_month.slice(0, 7) ?? defaultMonth} required>
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>{t.date(m.label)}</option>
-              ))}
-            </Select>
-          </Field>
           <Field label={t("Note")} htmlFor={`${formId}-note`} error={fieldErrors.note}>
             <Textarea id={`${formId}-note`} name="note" rows={2} defaultValue={expense?.note ?? ""} maxLength={500} />
           </Field>

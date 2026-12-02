@@ -15,21 +15,26 @@ export function ReceiptActions({ url, size = "sm" }: { url: string | null; size?
   if (!url) {
     return <p className="text-xs text-slate-500">{t("Receipts need USER_APP_URL in the admin app settings.")}</p>;
   }
+  // The student gets the preview page (/receipt/<ref>/view?sig=…): the receipt with a download
+  // button. The image link itself also just shows the receipt; &download=1 saves it as a file.
+  const viewUrl = url.replace(/^([^?]*)/, "$1/view");
+  const downloadUrl = `${url}&download=1`;
   return (
     <div className="flex flex-wrap gap-2">
-      <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("primary", size)}>
+      {/* Same tab, no new window: the response is an attachment, so the browser just saves it
+          and the admin page stays as it is. */}
+      <a href={downloadUrl} className={buttonClasses("primary", size)}>
         <Download className="h-4 w-4" /> {t("Download receipt")}
       </a>
       <button
         type="button"
         className={buttonClasses("secondary", size)}
         onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(url);
+          if (await copyText(viewUrl)) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-          } catch {
-            window.prompt(t("Copy this link"), url);
+          } else {
+            window.prompt(t("Copy this link"), viewUrl);
           }
         }}
       >
@@ -37,4 +42,38 @@ export function ReceiptActions({ url, size = "sm" }: { url: string | null; size?
       </button>
     </div>
   );
+}
+
+/**
+ * Copy text to the clipboard. navigator.clipboard only exists on https or localhost, so when
+ * the admin is opened over plain http (e.g. http://192.168.x.x:3000) fall back to a hidden
+ * textarea + execCommand("copy"), which still works there.
+ */
+export async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through to the legacy way
+    }
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.top = "0";
+  ta.style.left = "0";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    ta.remove();
+  }
 }

@@ -1,27 +1,87 @@
-import { Bone, SkeletonCard, SkeletonHeader, SkeletonPage } from "@/components/ui/skeleton";
+import { Bone, SkeletonCard, SkeletonPage } from "@/components/ui/skeleton";
 
-// Same layout as the Overview page: header, month tabs, the progress card with 3 boxes, then room cards.
+// Same layout as the Overview page: header with Export not paid (PDF / Excel) and Refresh, the month select
+// with "This month", the progress card (people paid + %, bar, Paid / Waiting review / Not paid boxes),
+// the Rooms card with room cards, then the "Last n months" comparison list.
 export default function Loading() {
   return (
     <SkeletonPage>
-      <SkeletonHeader />
-      <div className="mb-4 h-10 w-80 max-w-full rounded-xl border border-slate-200 bg-surface" />
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex h-7 items-center sm:h-8"><Bone className="h-6 w-32 rounded-md sm:h-7" /></div>
+          <div className="mt-1 flex h-5 items-center"><Bone className="h-4 w-72 max-w-[80vw] bg-slate-200/60" /></div>
+        </div>
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+          <div className="h-10 w-36 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-36 rounded-lg border border-slate-300 bg-surface" />
+          <div className="h-10 w-24 rounded-lg border border-slate-300 bg-surface" />
+        </div>
+      </div>
+
+      {/* Month select (w-56) and the "This month" pill. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="h-10 w-56 rounded-lg border border-slate-200 bg-slate-50" />
+        <div className="h-6 w-20 rounded-full bg-blue-50" />
+      </div>
+
+      {/* Progress: "x of y people paid" + %, the bar, then the three boxes. */}
       <SkeletonCard className="mb-4 p-5">
-        <Bone className="h-6 w-56" />
-        <Bone className="mt-3 h-4 w-full rounded-full" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex h-7 items-center"><Bone className="h-5 w-48" /></div>
+          <div className="flex h-8 items-center"><Bone className="h-7 w-14" /></div>
+        </div>
+        <div className="mt-3 h-4 w-full rounded-full bg-slate-100" />
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-[5.5rem] rounded-xl bg-slate-100" />
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
+              <div className="h-9 w-9 shrink-0 rounded-lg bg-slate-100" />
+              <div className="min-w-0 flex-1">
+                <div className="flex h-4 items-center"><Bone className="h-3 w-16 bg-slate-200/60" /></div>
+                <div className="flex h-[30px] items-center"><Bone className="h-6 w-10" /></div>
+                <div className="flex h-4 items-center"><Bone className="h-3 w-24 bg-slate-100" /></div>
+              </div>
+              <div className="h-4 w-4 shrink-0 rounded bg-slate-100" />
+            </div>
           ))}
         </div>
       </SkeletonCard>
-      <SkeletonCard>
-        <div className="border-b border-slate-100 px-5 py-4"><Bone className="h-4 w-20" /></div>
+
+      {/* Rooms: title + "x of y rooms fully paid", then the room cards. */}
+      <SkeletonCard className="mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <div className="flex h-5 items-center"><Bone className="h-4 w-16" /></div>
+          <div className="flex h-4 items-center"><Bone className="h-3 w-32 bg-slate-100" /></div>
+        </div>
         <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-28 rounded-xl border border-t-4 border-slate-200 bg-surface" />
+            <div key={i} className="flex flex-col rounded-xl border border-t-4 border-slate-200 border-t-slate-300 bg-surface p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-6 items-center"><Bone className="h-4 w-12" /></div>
+                <div className="flex h-5 items-center"><Bone className="h-3.5 w-14 bg-slate-100" /></div>
+              </div>
+              <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100" />
+              <div className="mt-3 space-y-1">
+                <div className="flex h-4 items-center"><Bone className="h-3 w-24 bg-slate-100" /></div>
+                <div className="flex h-4 items-center"><Bone className="h-3 w-3/4 bg-slate-100" /></div>
+              </div>
+            </div>
           ))}
         </div>
+      </SkeletonCard>
+
+      {/* Last n months: month, bar, %, "paid · amount". */}
+      <SkeletonCard className="p-5">
+        <div className="flex h-5 items-center"><Bone className="h-4 w-28" /></div>
+        <ul className="mt-3 space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <li key={i} className="flex items-center gap-3 px-2 py-1.5">
+              <div className="flex h-5 w-24 shrink-0 items-center"><Bone className="h-3.5 w-20" /></div>
+              <div className="h-2.5 flex-1 rounded-full bg-slate-100" />
+              <div className="flex w-12 shrink-0 justify-end"><Bone className="h-3.5 w-8" /></div>
+              <div className="hidden w-40 shrink-0 justify-end sm:flex"><Bone className="h-3 w-28 bg-slate-100" /></div>
+            </li>
+          ))}
+        </ul>
       </SkeletonCard>
     </SkeletonPage>
   );

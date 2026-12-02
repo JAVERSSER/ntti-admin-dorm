@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, type ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, Banknote, Check, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Trash2, Undo2, X } from "lucide-react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, BadgeCheck, Banknote, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, ImageOff, Trash2, Undo2, X } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import { ReceiptActions } from "./receipt-actions";
+import { ReceiptActions, copyText } from "./receipt-actions";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { cn } from "@/components/ui/cn";
@@ -209,7 +209,13 @@ export function PaymentDetail({
       onClose={onClose}
       size="xl"
       title={`${s.student_name} — ${t("Room {room}", { room: s.room })}`}
-      description={<>{t("Reference")} <span className="font-mono font-semibold text-slate-700">{s.reference}</span></>}
+      description={
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={s.status} />
+          {s.is_late && <Badge tone="purple">{t("Late")}</Badge>}
+          {duplicate && <Badge tone="orange">{t("Paid twice")}</Badge>}
+        </span>
+      }
       footer={footer}
     >
       <div className="grid gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -246,29 +252,18 @@ export function PaymentDetail({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          {/* Summary: what this payment is for, how much (against the monthly fee), and where it stands. */}
-          <div className={cn("rounded-xl border px-4 py-3", mismatch ? "border-orange-200 bg-orange-50" : "border-slate-200 bg-slate-50")}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-slate-500">{t("Paying for")}</p>
-                <p className="truncate font-semibold text-blue-700 dark:text-blue-400">{s.forMonthLabel}</p>
-              </div>
-              <div className="min-w-0 text-right">
-                <p className="text-xs text-slate-500">{amount ? t("Amount") : t("Expected")}</p>
-                <p className={cn("truncate text-lg font-bold leading-tight tabular-nums", mismatch ? "text-orange-700 dark:text-orange-400" : "text-slate-900")}>
-                  {amount ?? (fee != null ? formatUsd(fee) : "—")}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <StatusBadge status={s.status} />
-                {s.is_late && <Badge tone="purple">{t("Late")}</Badge>}
-                {duplicate && <Badge tone="orange">{t("Paid twice")}</Badge>}
-              </div>
-            </div>
+        {/* One card, read top to bottom: how much and for which month → who → what happened → IDs. */}
+        <div className="flex min-w-0 flex-col divide-y divide-slate-200 self-start rounded-xl border border-slate-200">
+          {/* 1. Amount and month, checked against the monthly fee. */}
+          <section className={cn("rounded-t-xl px-4 py-4", mismatch && "bg-orange-50")}>
+            <p className="text-xs text-slate-500">{amount ? t("Amount") : t("Expected")}</p>
+            <p className={cn("text-3xl font-bold leading-tight tabular-nums", mismatch ? "text-orange-700 dark:text-orange-400" : "text-slate-900")}>
+              {amount ?? (fee != null ? formatUsd(fee) : "—")}
+            </p>
+            <p className="mt-0.5 font-semibold text-blue-700 dark:text-blue-400">{t("For {month}", { month: s.forMonthLabel })}</p>
             {fee != null && (amount ? (
-              <p className={cn("mt-2 flex items-center gap-1.5 border-t pt-2 text-xs", mismatch ? "border-orange-200 font-medium text-orange-800 dark:text-orange-300" : "border-slate-200 text-slate-500")}>
-                {mismatch ? <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> : <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />}
+              <p className={cn("mt-2 flex items-center gap-1.5 text-sm", mismatch ? "font-medium text-orange-800 dark:text-orange-300" : "text-emerald-700 dark:text-emerald-400")}>
+                {mismatch ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <Check className="h-4 w-4 shrink-0" />}
                 {mismatch
                   ? t("Not the monthly fee: expected {fee}", { fee: formatUsd(fee) })
                   : isUsd
@@ -276,56 +271,146 @@ export function PaymentDetail({
                     : t("Monthly fee: {fee}", { fee: formatUsd(fee) })}
               </p>
             ) : (
-              <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-500">{t("Check that the screenshot shows {fee}.", { fee: formatUsd(fee) })}</p>
+              <p className="mt-2 text-sm text-slate-500">{t("Check that the screenshot shows {fee}.", { fee: formatUsd(fee) })}</p>
             ))}
-          </div>
+          </section>
 
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border border-slate-200 px-4 py-3">
-            <Detail label={t("Student name")} value={s.student_name} wide />
-            <Detail label={t("Room")} value={s.room} />
-            <Detail label={t("Grade")} value={s.grade} />
-            <Detail label={t("Student at")} value={s.institution} wide />
-            <Detail label={t("Submitted")} value={s.submittedAt} wrap />
-            <Detail label={t("Reviewed")} value={s.reviewedAtLabel ?? "—"} wrap />
-            {s.receipt_no && <Detail label={t("Receipt no.")} value={<span className="font-mono">{s.receipt_no}</span>} />}
-            {s.payway_tran_id && <Detail label={t("PayWay transaction")} value={<span className="break-all font-mono text-xs">{s.payway_tran_id}</span>} wrap />}
-            {s.payway_apv && <Detail label="APV" value={<span className="break-all font-mono text-xs">{s.payway_apv}</span>} wrap />}
-            {s.is_late && (
-              <Detail
-                label={t("Late payment")}
-                value={<span className="text-violet-700 dark:text-violet-400">{t("Paid after the last day to pay")}</span>}
-                wide
-              />
-            )}
-          </dl>
+          {/* 2. Who paid and how. */}
+          <section className="px-4 py-3">
+            <dl className="space-y-1.5 text-sm">
+              <Row label={t("Student")} value={[s.grade, s.institution].filter(Boolean).join(" · ") || "—"} />
+              <Row label={t("Paid via")} value={paidVia(s, t)} />
+              {s.receipt_no && <Row label={t("Receipt no.")} value={<span className="font-mono">{s.receipt_no}</span>} />}
+              {s.is_late && <Row label={t("Late payment")} value={<span className="text-violet-700 dark:text-violet-400">{t("Paid after the last day to pay")}</span>} />}
+            </dl>
+          </section>
+
+          {/* 3. What happened, in order. */}
+          <section className="px-4 py-3">
+            <ol className="space-y-3">
+              <Step tone="slate" label={t("Submitted")} when={s.submittedAt} ago={timeAgo(s.created_at, t)} />
+              {s.status === "pending" ? (
+                <Step tone="amber" label={t("Waiting review")} />
+              ) : s.status === "rejected" ? (
+                <Step tone="rose" label={t("Rejected")} when={s.reviewedAtLabel} ago={timeAgo(s.reviewed_at, t)} note={s.admin_note} />
+              ) : s.payway_tran_id && !s.reviewedAtLabel ? (
+                <Step tone="emerald" label={t("Confirmed by ABA PayWay")} note={s.admin_note} />
+              ) : (
+                <Step tone="emerald" label={t("Approved")} when={s.reviewedAtLabel} ago={timeAgo(s.reviewed_at, t)} note={s.admin_note} />
+              )}
+              {s.status === "pending" && s.admin_note && <Step tone="slate" label={t("Note")} note={s.admin_note} />}
+            </ol>
+          </section>
 
           {s.status === "approved" && (
-            <div className="rounded-xl border border-slate-200 px-4 py-3">
+            <section className="px-4 py-3">
               <p className="mb-2 text-xs text-slate-500">{t("Receipt")}</p>
               <ReceiptActions url={s.receiptUrl} />
-            </div>
+            </section>
           )}
 
-          {s.admin_note && (
-            <div className={s.status === "rejected" ? "rounded-xl border border-red-200 bg-red-50 p-3 text-sm" : "rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"}>
-              <p className={s.status === "rejected" ? "text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400" : "text-xs font-semibold uppercase tracking-wide text-slate-500"}>{t("Note")}</p>
-              <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-slate-700" title={s.admin_note}>{s.admin_note}</p>
-            </div>
-          )}
+          {/* 4. IDs: out of the way until needed (e.g. to look a payment up in ABA). Keyed so it closes on the next payment. */}
+          <details key={s.id} className="group px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="h-4 w-4 transition group-open:rotate-90" />
+              {t("Transaction details")}
+            </summary>
+            <dl className="mt-2 space-y-1">
+              <IdRow label={t("Reference")} value={s.reference} />
+              {s.payway_tran_id && <IdRow label={t("PayWay transaction")} value={s.payway_tran_id} />}
+              {s.payway_apv && <IdRow label="APV" value={s.payway_apv} />}
+            </dl>
+          </details>
         </div>
       </div>
     </Modal>
   );
 }
 
-/** `wrap`: dates and IDs go onto a second line instead of being cut (on phones the time was hidden). */
-function Detail({ label, value, wide, wrap }: { label: string; value: ReactNode; wide?: boolean; wrap?: boolean }) {
+/** A label / value line in the "who and how" section. */
+function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className={wide ? "col-span-2 min-w-0" : "min-w-0"}>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className={cn("font-medium text-slate-900", wrap ? "break-words" : "truncate")} title={typeof value === "string" ? value : undefined}>{value}</dd>
+    <div className="flex gap-3">
+      <dt className="w-24 shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 break-words font-medium text-slate-900">{value}</dd>
     </div>
   );
+}
+
+const DOT = { slate: "bg-slate-400", amber: "bg-amber-400", rose: "bg-rose-500", emerald: "bg-emerald-500" } as const;
+
+/** One step of the payment's history: a coloured dot, what happened, when, and the admin's note. */
+function Step({ tone, label, when, ago, note }: { tone: keyof typeof DOT; label: string; when?: string | null; ago?: string | null; note?: string | null }) {
+  return (
+    <li className="flex gap-3">
+      <span className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", DOT[tone])} />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+          <span className="font-medium text-slate-900">{label}</span>
+          {when && <span className="text-xs tabular-nums text-slate-500">{when}{ago && <span className="text-slate-400"> · {ago}</span>}</span>}
+        </p>
+        {note && (
+          <p
+            className={cn("mt-1 line-clamp-4 whitespace-pre-wrap rounded-md px-2.5 py-1.5 text-sm", tone === "rose" ? "bg-red-50 text-red-800 dark:text-red-300" : "bg-slate-50 text-slate-700")}
+            title={note}
+          >
+            {note}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** A transaction ID on its own line, with a button to copy it. */
+function IdRow({ label, value }: { label: string; value: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <dt className="w-28 shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 flex-1 break-all font-mono text-[13px] text-slate-900">{value}</dd>
+      <button
+        type="button"
+        onClick={async () => {
+          if (await copyText(value)) {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }
+        }}
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        aria-label={t("Copy {label}", { label })}
+        title={t(copied ? "Copied" : "Copy")}
+      >
+        {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+      </button>
+    </div>
+  );
+}
+
+/** How the money came: ABA KHQR, a screenshot upload, or added by hand at the office. */
+function paidVia(s: BoardRow, t: ReturnType<typeof useT>): string {
+  if (s.payway_tran_id) return "ABA KHQR";
+  const method = s.manual_method ?? (s.is_cash ? "cash" : null);
+  if (method === "cash") return t("Cash");
+  if (method === "bank") return t("Bank transfer");
+  if (method === "other") return t("Other");
+  return t("Screenshot upload");
+}
+
+/** "2 hours ago", "yesterday"… in the admin's language. Only rendered in the pop-up (client side). */
+function timeAgo(iso: string | null | undefined, t: ReturnType<typeof useT>): string | null {
+  if (!iso) return null;
+  const sec = (new Date(iso).getTime() - Date.now()) / 1000;
+  if (!Number.isFinite(sec)) return null;
+  const rtf = new Intl.RelativeTimeFormat(t.lang === "km" ? "km" : "en", { numeric: "auto" });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [["second", 60], ["minute", 60], ["hour", 24], ["day", 30], ["month", 12], ["year", Infinity]];
+  let v = sec;
+  for (const [unit, size] of steps) {
+    if (Math.abs(v) < size) return rtf.format(Math.round(v), unit);
+    v /= size;
+  }
+  return null;
 }
 
 /** Shown instead of a screenshot for a payment an admin added by hand (cash, bank transfer, other). */

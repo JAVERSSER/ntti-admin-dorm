@@ -1,4 +1,4 @@
-import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import type { ComponentPropsWithRef, ReactNode, TdHTMLAttributes } from "react";
 import { cn } from "./cn";
 
 export function Table({ children }: { children: ReactNode }) {
@@ -14,7 +14,7 @@ export function THead({ children }: { children: ReactNode }) {
 export function TBody({ children }: { children: ReactNode }) {
   return <tbody className="divide-y divide-slate-100 bg-surface">{children}</tbody>;
 }
-export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
+export function Th({ className, ...props }: ComponentPropsWithRef<"th">) {
   return (
     <th
       scope="col"

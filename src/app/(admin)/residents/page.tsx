@@ -92,6 +92,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
     <>
       <PageHeader
         title={t("Residents")}
+        back={{ href: `/overview?month=${monthParam}`, label: t("Overview") }}
         description={t("Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.", { period: periodLabel })}
         actions={
           <div className="flex flex-wrap justify-end gap-2">

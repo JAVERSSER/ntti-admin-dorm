@@ -127,7 +127,8 @@ export interface DormResident {
   created_at: string;
 }
 
-export type ExpenseCategory = "security" | "cleaning" | "utilities" | "repair" | "equipment" | "other";
+/** A built-in key ("security", "cleaning", "utilities", "repair", "equipment", "other") or a category typed by hand. */
+export type ExpenseCategory = string;
 
 export interface DormExpense {
   id: string;
@@ -138,6 +139,8 @@ export interface DormExpense {
   for_month: string;
   /** Day the money was spent (YYYY-MM-DD). */
   spent_on: string;
+  /** Who was paid (optional), e.g. the security guard's name. */
+  payee_name?: string | null;
   note: string | null;
   created_by: string | null;
   created_at: string;

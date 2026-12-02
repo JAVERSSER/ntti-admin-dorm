@@ -19,6 +19,7 @@ export function FilterBar({
   filters = [],
   moreFilters = [],
   local = false,
+  actions,
   children,
 }: {
   searchPlaceholder?: string;
@@ -27,6 +28,8 @@ export function FilterBar({
   moreFilters?: FilterDef[];
   /** Filter in the browser: only the address bar changes, the server is not asked for a new page. */
   local?: boolean;
+  /** Buttons at the right end of the search row (e.g. "Add expense"). */
+  actions?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const t = useT();
@@ -138,6 +141,7 @@ export function FilterBar({
           >
             <X className="h-3.5 w-3.5" /> {t("Clear")}
           </button>
+          {actions}
         </div>
       </div>
       {hasControls && (

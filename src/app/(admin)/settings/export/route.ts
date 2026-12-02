@@ -7,7 +7,7 @@ import { currentMonth, formatDateTime, formatMonth } from "@/lib/format";
 import { matchPayments, type SubmissionLite } from "@/lib/match";
 import { paidAmount } from "@/lib/money";
 import { ExcelJS, KHMER_TITLE_FONT, USD, addTable, addTotalRow, styleHeader, xlsxResponse } from "@/lib/xlsx";
-import { CATEGORY_LABEL, addExpenseSheets, addMonthlySummarySheet } from "@/lib/expense-sheets";
+import { categoryLabel, addExpenseSheets, addMonthlySummarySheet } from "@/lib/expense-sheets";
 import type { Admin, AppSettings, Degree, DormExpense, DormResident, Grade, Institution, Major, PaymentSubmission, Room } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -135,10 +135,10 @@ export async function GET(request: Request) {
   const exp = addTable(
     wb,
     "Expenses",
-    [{ header: "Month", width: 15 }, { header: "Date", width: 12 }, { header: "Category", width: 22 }, { header: "Expense", width: 34 }, { header: "Amount", width: 12, money: true }, { header: "Note", width: 36 }, { header: "Added by", width: 16 }],
-    expenses.map((e) => [formatMonth(e.for_month), e.spent_on, CATEGORY_LABEL[e.category] ?? e.category, e.title, Number(e.amount), e.note ?? "", e.created_by ? (adminName.get(e.created_by) ?? "") : ""]),
+    [{ header: "Month", width: 15 }, { header: "Date", width: 12 }, { header: "Category", width: 22 }, { header: "Expense", width: 34 }, { header: "Name", width: 22 }, { header: "Amount", width: 12, money: true }, { header: "Note", width: 36 }, { header: "Added by", width: 16 }],
+    expenses.map((e) => [formatMonth(e.for_month), e.spent_on, categoryLabel(e.category), e.title, e.payee_name ?? "", Number(e.amount), e.note ?? "", e.created_by ? (adminName.get(e.created_by) ?? "") : ""]),
   );
-  if (expenses.length) addTotalRow(exp, 4, [5]);
+  if (expenses.length) addTotalRow(exp, 5, [6]);
   addExpenseSheets(wb, expenses, { totalSheetName: "Expenses by month", perMonth: false });
   addMonthlySummarySheet(wb, expenses, payments, residents, fee);
 

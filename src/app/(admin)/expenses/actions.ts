@@ -6,6 +6,7 @@ import { assertAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, runAction } from "@/lib/actions";
 import { expenseSchema } from "@/lib/validation";
+import { isBuiltinCategory, normalizeCategory } from "@/lib/expense-categories";
 import type { ActionResult } from "@/lib/types";
 
 export async function saveExpense(id: string | null, formData: FormData): Promise<ActionResult> {
@@ -17,9 +18,17 @@ export async function saveExpense(id: string | null, formData: FormData): Promis
       amount: formData.get("amount"),
       for_month: formData.get("for_month"),
       spent_on: formData.get("spent_on"),
+      payee_name: formData.get("payee_name"),
       note: formData.get("note"),
     });
     const supabase = await createClient();
+    input.category = normalizeCategory(input.category);
+    // A typed category already used with other capitals ("internet" vs "Internet") keeps the spelling already saved.
+    if (!isBuiltinCategory(input.category)) {
+      const pattern = input.category.replace(/[\\%_]/g, (c) => `\\${c}`);
+      const { data: same } = await supabase.from("dorm_expenses").select("category").ilike("category", pattern).limit(1);
+      if (same?.[0]?.category) input.category = same[0].category;
+    }
     const { error } = id
       ? await supabase.from("dorm_expenses").update(input).eq("id", z.uuid().parse(id))
       : await supabase.from("dorm_expenses").insert({ ...input, created_by: admin.id });

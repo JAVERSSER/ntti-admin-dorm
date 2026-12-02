@@ -1,14 +1,15 @@
-import { SkeletonCard, SkeletonHeader, SkeletonPage, SkeletonTable } from "@/components/ui/skeleton";
+import { Suspense } from "react";
+import { SkeletonPage } from "@/components/ui/skeleton";
+import { SetupSkeleton, SetupSkeletonFromUrl } from "./setup-skeleton";
 
-// Header, tab bar, then a simple list table (Name, Status + actions).
+// Same layout as the Setup page: header, the six tabs, then the open tab's buttons and list
+// (Residents by default). The tab comes from ?tab= in the URL.
 export default function Loading() {
   return (
     <SkeletonPage>
-      <SkeletonHeader buttons={0} />
-      <div className="mb-4 h-10 border-b border-slate-200" />
-      <SkeletonCard>
-        <SkeletonTable columns={[{ bone: "w-24" }, { kind: "badge" }, { width: "12rem", right: true, buttons: ["w-16", "w-14"] }]} />
-      </SkeletonCard>
+      <Suspense fallback={<SetupSkeleton tab="residents" />}>
+        <SetupSkeletonFromUrl />
+      </Suspense>
     </SkeletonPage>
   );
 }

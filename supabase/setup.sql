@@ -1381,5 +1381,74 @@ alter table public.app_settings
 drop table if exists public.payment_schedule_history cascade;
 
 
+-- ---------------------------------------------------------------------------
+-- Expense payee (20261202400000_expense_payee.sql)
+-- * dorm_expenses.payee_name  optional: who was paid
+-- ---------------------------------------------------------------------------
+alter table public.dorm_expenses
+  add column if not exists payee_name text check (payee_name is null or char_length(payee_name) <= 120);
+-- A role column was tried and dropped: remove it where it was already added.
+alter table public.dorm_expenses drop column if exists payee_role;
+
+
+-- ---------------------------------------------------------------------------
+-- Expense categories typed by hand (20261202500000_expense_custom_categories.sql)
+-- * dorm_expenses.category  a built-in key or any name up to 60 letters
+-- ---------------------------------------------------------------------------
+alter table public.dorm_expenses drop constraint if exists dorm_expenses_category_check;
+alter table public.dorm_expenses drop constraint if exists dorm_expenses_category_length;
+alter table public.dorm_expenses
+  add constraint dorm_expenses_category_length check (char_length(trim(category)) between 1 and 60);
+
+-- ---------------------------------------------------------------------------
+-- Audit log cleanup (20261202600000_audit_logs_purge.sql)
+-- * purge_audit_logs(keep, include_deleted_payments)  SQL Editor only
+-- ---------------------------------------------------------------------------
+create or replace function public.audit_logs_immutable()
+returns trigger
+language plpgsql
+as $$
+begin
+  -- purge_audit_logs() sets this flag for its own transaction only.
+  if tg_op = 'DELETE' and current_setting('dormpay.audit_purge', true) = 'on' then
+    return old;
+  end if;
+  raise exception 'audit_logs is append-only';
+end;
+$$;
+
+create or replace function public.purge_audit_logs(
+  p_older_than               interval default interval '1 year',
+  p_include_deleted_payments boolean  default false
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_deleted integer;
+begin
+  if p_older_than is null or p_older_than < interval '90 days' then
+    raise exception 'Keep at least 90 days of audit logs (asked to keep %)', p_older_than;
+  end if;
+
+  perform set_config('dormpay.audit_purge', 'on', true);
+
+  delete from public.audit_logs
+  where created_at < now() - p_older_than
+    and (p_include_deleted_payments
+         or not (entity_type = 'payment_submissions' and action = 'delete'));
+  get diagnostics v_deleted = row_count;
+
+  perform set_config('dormpay.audit_purge', 'off', true);
+  return v_deleted;
+end;
+$$;
+
+revoke all on function public.purge_audit_logs(interval, boolean) from public, anon, authenticated;
+grant execute on function public.purge_audit_logs(interval, boolean) to service_role;
+
+
 -- Tell the API about the new tables and columns right away.
 notify pgrst, 'reload schema';

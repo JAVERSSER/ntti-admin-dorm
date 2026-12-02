@@ -57,7 +57,7 @@ export function ResidentsRoster({ rows, rooms, formOptions }: { rows: DormReside
 
   return (
     <Card>
-      <div role="tablist" aria-label={t("Residents")} className="flex gap-1 overflow-x-auto border-b border-slate-100 px-4 pt-3">
+      <div role="tablist" aria-label={t("Residents")} className="flex gap-1 border-b border-slate-100 px-4 pt-3">
         {tabs.map((tab) => {
           const on = tab.moved === showMoved;
           return (

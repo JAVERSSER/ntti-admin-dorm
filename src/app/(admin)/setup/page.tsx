@@ -35,7 +35,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   return (
     <>
       <PageHeader title={t("Setup")} description={t("Your students, and the lists people choose from on the payment and resident forms.")} />
-      <nav aria-label={t("Setup")} className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+      <nav aria-label={t("Setup")} className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_rgb(226_232_240)]">
         {SETUP_TABS.map(({ key, label }) => (
           <Link
             key={key}
@@ -43,7 +43,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
             scroll={false}
             aria-current={key === tab ? "page" : undefined}
             className={cn(
-              "-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium",
+              "whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium",
               key === tab ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800",
             )}
           >
