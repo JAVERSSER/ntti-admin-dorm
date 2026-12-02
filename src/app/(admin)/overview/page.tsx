@@ -146,15 +146,15 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
               <p className="text-2xl font-bold tabular-nums text-slate-900">{pct(s.paid, total)}%</p>
             </div>
             <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-slate-100" role="img" aria-label={t("{paid} of {total} people paid", { paid: s.paid, total })}>
-              <div className="bg-emerald-500" style={{ width: `${(s.paid / total) * 100}%` }} />
+              <div className="bg-blue-600" style={{ width: `${(s.paid / total) * 100}%` }} />
               <div className="bg-amber-400" style={{ width: `${(s.pending / total) * 100}%` }} />
-              <div className="bg-red-400" style={{ width: `${(s.unpaid / total) * 100}%` }} />
+              <div className="bg-rose-400" style={{ width: `${(s.unpaid / total) * 100}%` }} />
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <PeopleBox
                 href={residentsLink("&pay=paid")}
-                tone="green"
+                tone="blue"
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 label={t("Paid")}
                 count={s.paid}
@@ -170,7 +170,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
               />
               <PeopleBox
                 href={residentsLink("&pay=owing")}
-                tone="red"
+                tone="rose"
                 icon={<UserX className="h-5 w-5" />}
                 label={t("Not paid")}
                 count={s.unpaid}
@@ -218,7 +218,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
                     <Link href={`/overview?month=${m.value}`} scroll={false} className={cn("flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50", m.value === month && "bg-slate-50")}>
                       <span className={cn("w-24 shrink-0", m.value === month ? "font-semibold text-slate-900" : "text-slate-600")}>{t.date(m.label)}</span>
                       <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                        <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${p}%` }} />
+                        <span className="block h-full rounded-full bg-blue-600" style={{ width: `${p}%` }} />
                       </span>
                       <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-slate-900">{p}%</span>
                       <span className="hidden w-40 shrink-0 text-right text-xs text-slate-500 sm:block">
@@ -236,30 +236,31 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   );
 }
 
+/** Icon chip colours, as on the StatCard used by the other pages. */
 const TONES = {
-  green: "bg-emerald-50 text-emerald-700 dark:text-emerald-300",
-  amber: "bg-amber-50 text-amber-700 dark:text-amber-300",
-  red: "bg-red-50 text-red-700 dark:text-red-400",
+  blue: "bg-blue-50 text-blue-600 dark:text-blue-400",
+  amber: "bg-amber-50 text-amber-600 dark:text-amber-400",
+  rose: "bg-rose-50 text-rose-600 dark:text-rose-400",
 };
 
 function PeopleBox({ href, tone, icon, label, count, hint }: { href: string; tone: keyof typeof TONES; icon: ReactNode; label: string; count: number; hint: string }) {
   return (
-    <Link href={href} className={cn("group flex items-center gap-3 rounded-xl p-4 transition hover:shadow-md", TONES[tone])}>
-      <div className="shrink-0">{icon}</div>
+    <Link href={href} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md">
+      <div className={cn("shrink-0 rounded-lg p-2", TONES[tone])}>{icon}</div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium opacity-80">{label}</p>
-        <p className="text-2xl font-bold tabular-nums leading-tight">{formatNumber(count)}</p>
-        <p className="truncate text-xs opacity-80">{hint}</p>
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        <p className="text-2xl font-semibold tabular-nums leading-tight text-slate-900">{formatNumber(count)}</p>
+        <p className="truncate text-xs text-slate-500">{hint}</p>
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 opacity-50 transition group-hover:translate-x-0.5" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600" />
     </Link>
   );
 }
 
 const ROOM_TONE = {
-  unpaid: "border-t-red-500",
+  unpaid: "border-t-rose-500",
   pending: "border-t-amber-400",
-  done: "border-t-emerald-500",
+  done: "border-t-blue-600",
 };
 
 function RoomCard({ r, fee, href, t }: { r: RoomStats; fee: number | null; href: string; t: Awaited<ReturnType<typeof getT>> }) {
@@ -274,15 +275,15 @@ function RoomCard({ r, fee, href, t }: { r: RoomStats; fee: number | null; href:
         </p>
       </div>
       <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-        <div className="bg-emerald-500" style={{ width: `${(r.paid / r.total) * 100}%` }} />
+        <div className="bg-blue-600" style={{ width: `${(r.paid / r.total) * 100}%` }} />
         <div className="bg-amber-400" style={{ width: `${(r.pending / r.total) * 100}%` }} />
-        <div className="bg-red-400" style={{ width: `${(r.unpaid / r.total) * 100}%` }} />
+        <div className="bg-rose-400" style={{ width: `${(r.unpaid / r.total) * 100}%` }} />
       </div>
       {tone === "done" ? (
-        <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">{t("Everyone has paid")}</p>
+        <p className="mt-3 text-xs font-medium text-blue-700 dark:text-blue-400">{t("Everyone has paid")}</p>
       ) : (
         <div className="mt-3 space-y-1 text-xs">
-          {fee && r.owed > 0 ? <p className="font-semibold text-red-700 dark:text-red-400">{t("{amount} still owed", { amount: formatUsd(r.owed) })}</p> : null}
+          {fee && r.owed > 0 ? <p className="font-semibold text-rose-700 dark:text-rose-400">{t("{amount} still owed", { amount: formatUsd(r.owed) })}</p> : null}
           {shownNames.length > 0 && (
             <p className="text-slate-600">
               {t("Not paid")}: {shownNames.join(", ")}
