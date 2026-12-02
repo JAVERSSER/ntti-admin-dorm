@@ -81,17 +81,8 @@ export function PaymentsBoard({
     return c;
   }, [rows]);
 
-  // Default tab: Waiting review when something needs review, else Approved. It is chosen once per
-  // month / room / search, so approving the last pending payment does not flip the tab under you.
-  const filterKey = (() => {
-    const sp = new URLSearchParams(params.toString());
-    sp.delete("status");
-    sp.delete("page");
-    return sp.toString();
-  })();
-  const [defaultTab, setDefaultTab] = useState<{ key: string; tab: Tab }>(() => ({ key: filterKey, tab: counts.pending ? "pending" : "approved" }));
-  if (defaultTab.key !== filterKey) setDefaultTab({ key: filterKey, tab: counts.pending ? "pending" : "approved" });
-  const tab: Tab = tabFromParam(statusParam) ?? (defaultTab.key === filterKey ? defaultTab.tab : counts.pending ? "pending" : "approved");
+  // Default tab: Approved. Other tabs are opened by clicking their card (?status=).
+  const tab: Tab = tabFromParam(statusParam) ?? "approved";
 
   // Paid twice: the same student (room + name) has 2+ payments with money received for one month
   // (approved, or a PayWay payment waiting review because the amount differed).
