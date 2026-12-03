@@ -64,13 +64,12 @@ const usernameField = z.preprocess(
     .regex(/^[A-Za-z0-9._-]{3,32}$/, "3–32 characters: letters, numbers, . _ -"),
 );
 
-/** Admin passwords: long enough that guessing is not practical. */
+/** Admin passwords: at least 8 characters, no other strength rules. */
 const passwordField = z
   .string()
-  .min(12, "Use at least 12 characters")
+  .min(8, "Use at least 8 characters")
   .max(72, "Use at most 72 characters")
-  .refine((v) => v.trim().length === v.length, "Do not start or end with a space")
-  .refine((v) => !/^(.)\1+$/.test(v) && !/^(admin|password|123456)/i.test(v), "This password is too easy to guess");
+  .refine((v) => v.trim().length === v.length, "Do not start or end with a space");
 
 export const newAdminSchema = z.object({
   username: usernameField,

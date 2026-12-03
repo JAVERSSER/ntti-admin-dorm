@@ -430,8 +430,8 @@ export const km: Record<string, string> = {
   "After this day, residents who have not paid show as Overdue. Saved right away.":
     "ក្រោយថ្ងៃនេះ អ្នកស្នាក់នៅដែលមិនទាន់បង់ នឹងបង្ហាញថាហួសកំណត់។ រក្សាទុកភ្លាមៗ។",
   Generate: "បង្កើត",
-  "At least 12 characters. Click Generate for a strong one, then send it to them.":
-    "យ៉ាងតិច ១២ តួអក្សរ។ ចុច បង្កើត ដើម្បីបានពាក្យសម្ងាត់រឹងមាំ រួចផ្ញើទៅពួកគេ។",
+  "At least 8 characters. Click Generate for a strong one, then send it to them.":
+    "យ៉ាងតិច ៨ តួអក្សរ។ ចុច បង្កើត ដើម្បីបានពាក្យសម្ងាត់រឹងមាំ រួចផ្ញើទៅពួកគេ។",
   "Download one Excel file with payments, expenses, residents and a monthly summary.":
     "ទាញយកឯកសារ Excel មួយ ដែលមានការបង់ប្រាក់ ការចំណាយ អ្នកស្នាក់នៅ និងសេចក្តីសង្ខេបប្រចាំខែ។",
   "Remove {name}": "ដក {name} ចេញ",
@@ -552,7 +552,7 @@ export const km: Record<string, string> = {
   "Leave blank to keep the current password.": "ទុកទទេ ដើម្បីរក្សាពាក្យសម្ងាត់បច្ចុប្បន្ន។",
   "Administrator {name} created. Share the password securely.": "បានបង្កើតអ្នកគ្រប់គ្រង {name}។ សូមចែករំលែកពាក្យសម្ងាត់ដោយសុវត្ថិភាព។",
   "Administrator {name} created without a password. Set one with Edit before they can sign in.": "បានបង្កើតអ្នកគ្រប់គ្រង {name} ដោយគ្មានពាក្យសម្ងាត់។ សូមកំណត់ពាក្យសម្ងាត់តាម «កែ» មុនពេលគេអាចចូលបាន។",
-  "Optional. At least 12 characters; click Generate for a strong one. Leave blank to set it later with Edit.": "មិនចាំបាច់។ យ៉ាងតិច 12 តួអក្សរ; ចុច «បង្កើត» ដើម្បីបានពាក្យសម្ងាត់រឹងមាំ។ ទុកទទេ ដើម្បីកំណត់នៅពេលក្រោយតាម «កែ»។",
+  "Optional. At least 8 characters; click Generate for a strong one. Leave blank to set it later with Edit.": "មិនចាំបាច់។ យ៉ាងតិច ៨ តួអក្សរ; ចុច «បង្កើត» ដើម្បីបានពាក្យសម្ងាត់រឹងមាំ។ ទុកទទេ ដើម្បីកំណត់នៅពេលក្រោយតាម «កែ»។",
   "Administrator not found.": "រកមិនឃើញអ្នកគ្រប់គ្រង។",
   "At least one active super administrator is required.": "ត្រូវមានអ្នកគ្រប់គ្រងជាន់ខ្ពស់សកម្មយ៉ាងហោចណាស់ម្នាក់។",
   "You cannot remove your own account.": "អ្នកមិនអាចដកគណនីរបស់ខ្លួនឯងចេញបានទេ។",
@@ -1070,7 +1070,7 @@ export const km: Record<string, string> = {
   "Record not found.": "រកមិនឃើញទិន្នន័យ។",
   "Database error": "បញ្ហាមូលដ្ឋានទិន្នន័យ",
   "Unexpected error": "បញ្ហាមិនរំពឹងទុក",
-  "Use at least 12 characters": "សូមប្រើយ៉ាងតិច ១២ តួអក្សរ",
+  "Use at least 8 characters": "សូមប្រើយ៉ាងតិច ៨ តួអក្សរ",
   "Use at most 72 characters": "សូមប្រើយ៉ាងច្រើន ៧២ តួអក្សរ",
   "Do not start or end with a space": "កុំចាប់ផ្តើម ឬបញ្ចប់ដោយដកឃ្លា",
   "This password is too easy to guess": "ពាក្យសម្ងាត់នេះងាយទាយពេក",

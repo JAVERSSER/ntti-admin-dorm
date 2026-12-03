@@ -320,7 +320,7 @@ export function NewAdminButton() {
               <option value="super_admin">{t("Super administrator (can manage admins)")}</option>
             </Select>
           </Field>
-          <Field label={t("Password")} htmlFor="na-pw" error={fieldErrors.password} hint={t("Optional. At least 12 characters; click Generate for a strong one. Leave blank to set it later with Edit.")}>
+          <Field label={t("Password")} htmlFor="na-pw" error={fieldErrors.password} hint={t("Optional. At least 8 characters; click Generate for a strong one. Leave blank to set it later with Edit.")}>
             <PasswordInput id="na-pw" />
           </Field>
         </form>
