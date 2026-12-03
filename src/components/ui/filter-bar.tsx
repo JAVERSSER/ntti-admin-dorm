@@ -21,6 +21,7 @@ export function FilterBar({
   moreFilters = [],
   local = false,
   actions,
+  actionsRow = false,
   children,
 }: {
   searchPlaceholder?: string;
@@ -31,6 +32,8 @@ export function FilterBar({
   local?: boolean;
   /** Buttons at the right end of the search row (e.g. "Add expense"). */
   actions?: React.ReactNode;
+  /** Phones: the `actions` buttons get their own full-width row under the search (for two or more long buttons). */
+  actionsRow?: boolean;
   children?: React.ReactNode;
 }) {
   const t = useT();
@@ -135,7 +138,7 @@ export function FilterBar({
   // Fixed layout so nothing jumps: search + (reserved) spinner/Clear on top, filters in an even grid below.
   return (
     <div className="space-y-3 border-b border-slate-100 p-3 sm:p-4">
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", actionsRow && "max-sm:flex-wrap")}>
         {searchPlaceholder ? (
           <div className="relative min-w-0 flex-1 lg:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -153,7 +156,13 @@ export function FilterBar({
         ) : (
           <div className="flex-1" />
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div
+          className={cn(
+            "ml-auto flex shrink-0 items-center gap-2",
+            // Phones: a row of its own; the buttons share it evenly and long labels wrap inside them.
+            actionsRow && "max-sm:ml-0 max-sm:w-full max-sm:items-stretch max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:py-1.5 max-sm:[&>button]:leading-tight",
+          )}
+        >
           {/* Phones: no room kept for the spinner while hidden, so the search box is full width. */}
           <Loader2 className={cn("h-4 w-4 animate-spin text-slate-400", !pending && "invisible max-sm:hidden")} aria-hidden={!pending} />
           {!searchPlaceholder && clearButton}

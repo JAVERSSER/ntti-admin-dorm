@@ -136,7 +136,7 @@ export function PaymentsBoard({
 
   const from = visible.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(visible.length, page * PAGE_SIZE);
-  const pageBtn = "inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-surface px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50";
+  const pageBtn = "inline-flex h-8 max-sm:h-10 max-sm:flex-1 max-sm:justify-center max-sm:text-sm items-center gap-1 rounded-lg border border-slate-300 bg-surface px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50";
 
   return (
     <>
@@ -191,11 +191,12 @@ export function PaymentsBoard({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           <span>{t("Showing {from}–{to} of {total}", { from, to, total: visible.length })}</span>
-          <div className="flex items-center gap-2">
+          {/* Phones: Previous / Next share the full width. */}
+          <div className="flex items-center gap-2 max-sm:w-full">
             <button type="button" className={pageBtn} disabled={page <= 1} onClick={() => go({ page: page - 1 })}>
               <ChevronLeft className="h-3.5 w-3.5" /> {t("Previous")}
             </button>
-            <span>{t("Page {page} / {pages}", { page, pages })}</span>
+            <span className="shrink-0">{t("Page {page} / {pages}", { page, pages })}</span>
             <button type="button" className={cn(pageBtn)} disabled={page >= pages} onClick={() => go({ page: page + 1 })}>
               {t("Next")} <ChevronRight className="h-3.5 w-3.5" />
             </button>

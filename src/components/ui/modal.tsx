@@ -175,7 +175,18 @@ export function Modal({
           </button>
         </div>
         {children && <div className="modal-body px-5 py-4">{children}</div>}
-        {footer && <div className="modal-foot flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
+        {footer && (
+          <div
+            className={cn(
+              "modal-foot flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3",
+              // Phones: every footer button the same size (also a small one, e.g. Record all unpaid), and a long
+              // label (Khmer has no spaces) wraps inside its half instead of running to the edge.
+              "max-sm:items-stretch max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:px-3 max-sm:[&>button]:py-1.5 max-sm:[&>button]:text-sm max-sm:[&>button]:leading-snug max-sm:[&>button]:whitespace-normal max-sm:[&>button]:[overflow-wrap:anywhere] max-sm:[&_svg]:shrink-0",
+            )}
+          >
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

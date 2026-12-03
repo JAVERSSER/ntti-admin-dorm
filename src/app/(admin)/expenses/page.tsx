@@ -128,6 +128,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         <FilterBar
           searchPlaceholder={t("Search expense, name or note…")}
           actions={addButton}
+          actionsRow
           filters={[{ name: "category", label: t("Category"), options: categories.map((c) => ({ value: c, label: label(c) })) }]}
         >
           <MonthSelect value={month} />

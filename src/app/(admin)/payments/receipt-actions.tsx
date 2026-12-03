@@ -20,7 +20,8 @@ export function ReceiptActions({ url, size = "sm" }: { url: string | null; size?
   const viewUrl = url.replace(/^([^?]*)/, "$1/view");
   const downloadUrl = `${url}&download=1`;
   return (
-    <div className="flex flex-wrap gap-2">
+    // Phones: the two buttons stacked, both full width and the same size; a long label wraps inside its button.
+    <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-1 max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-11 max-sm:[&>*]:whitespace-normal max-sm:[&>*]:px-2.5 max-sm:[&>*]:py-1.5 max-sm:[&>*]:text-sm max-sm:[&>*]:leading-snug max-sm:[&_svg]:shrink-0">
       {/* Same tab, no new window: the response is an attachment, so the browser just saves it
           and the admin page stays as it is. */}
       <a href={downloadUrl} className={buttonClasses("primary", size)}>

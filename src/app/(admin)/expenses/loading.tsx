@@ -22,12 +22,13 @@ export default function Loading() {
       <SkeletonCard>
         {/* Same as FilterBar: search with the Add button on the right, then month + category. */}
         <div className="space-y-3 border-b border-slate-100 p-3 sm:p-4">
-          <div className="flex items-center gap-2">
+          {/* Phones: the Add button on its own full-width row under the search (FilterBar actionsRow). */}
+          <div className="flex items-center gap-2 max-sm:flex-wrap">
             <div className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 lg:max-w-md" />
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:ml-0 max-sm:w-full">
               {/* Room FilterBar keeps for its loading spinner (not on phones). */}
               <div className="h-4 w-4 max-sm:hidden" />
-              <div className="h-10 w-32 rounded-lg bg-blue-200/70" />
+              <div className="h-10 w-32 rounded-lg bg-blue-200/70 max-sm:flex-1" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">

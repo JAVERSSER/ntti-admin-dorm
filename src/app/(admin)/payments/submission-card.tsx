@@ -185,10 +185,11 @@ export function PaymentDetail({
   );
 
   const navBtn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-surface text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40";
+    "inline-flex h-8 w-8 max-sm:h-10 max-sm:w-10 items-center justify-center rounded-lg border border-slate-200 bg-surface text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40";
   const footer = (
+    // Phones: ← 1 / 4 → across the top, then the actions on a full-width row, sharing it evenly.
     <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
         <button type="button" className={navBtn} onClick={onPrev} disabled={!onPrev} aria-label={t("Previous")} title={`${t("Previous")} (←)`}>
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -199,7 +200,11 @@ export function PaymentDetail({
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
-      {actions && <div className="flex flex-wrap justify-end gap-2"><Fragment key={s.id}>{actions}</Fragment></div>}
+      {actions && (
+        <div className="flex flex-wrap justify-end gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-1 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-3 max-sm:[&>button]:text-sm max-sm:[&>button]:leading-snug max-sm:[&_svg]:shrink-0">
+          <Fragment key={s.id}>{actions}</Fragment>
+        </div>
+      )}
     </div>
   );
 

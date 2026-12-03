@@ -62,24 +62,27 @@ export function MonthlyBills({
               })}
               confirmLabel={t("Record all")}
               variant="primary"
+              size="md"
             >
               {t("Record all unpaid")}
             </ConfirmAction>
           )
         }
       >
-      <ul className="-mx-5 -my-4 divide-y divide-slate-100">
+      {/* Edge to edge: the pop-up's side padding is 1rem on phones, 1.25rem from sm up. */}
+      <ul className="-mx-4 -my-4 divide-y divide-slate-100 sm:-mx-5">
         {bills.map((b) => {
           const done = recorded.get(b.id);
           return (
-            <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
+            <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
               {done ? (
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-label={t("Recorded")} />
               ) : (
                 <Circle className="h-5 w-5 shrink-0 text-slate-300" aria-label={t("Not recorded yet")} />
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-slate-900">
+                {/* Phones: the whole name, on two lines if needed; wider screens cut it with "…". */}
+                <p className="text-sm text-slate-900 [overflow-wrap:anywhere] sm:truncate">
                   {b.title}
                   {b.payee_name && <span className="text-slate-500"> – {b.payee_name}</span>}
                 </p>
@@ -87,12 +90,12 @@ export function MonthlyBills({
                   <Badge tone={b.category === "security" ? "blue" : b.category === "cleaning" ? "green" : "gray"}>{categoryName(b.category)}</Badge>
                 </p>
               </div>
-              <span className="w-24 text-right text-sm font-semibold tabular-nums text-slate-900">
+              <span className="shrink-0 text-right text-sm sm:w-24 font-semibold tabular-nums text-slate-900">
                 {formatUsd(Number(done ? done.amount : b.amount))}
               </span>
               <div className="flex w-full items-center justify-end gap-1 sm:w-auto">
                 {done ? (
-                  <span className="whitespace-nowrap text-xs text-emerald-700 dark:text-emerald-400">
+                  <span className="mr-auto text-xs text-emerald-700 sm:mr-0 sm:whitespace-nowrap dark:text-emerald-400">
                     {t("Recorded {date}", { date: t.date(formatDate(done.spent_on)) })}
                   </span>
                 ) : (
