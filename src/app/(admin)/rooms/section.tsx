@@ -54,7 +54,7 @@ export async function RoomsSection() {
               { label: t("Room"), sortable: true, cellClassName: "font-semibold text-slate-900" },
               { label: t("Room head"), sortable: true, width: "12rem", cellClassName: "font-medium text-slate-900" },
               { label: t("Phone"), sortable: true, width: "10rem", cellClassName: "tabular-nums" },
-              { label: t("Total students"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
+              { label: t("Total residents"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
               { label: t("Status"), sortable: true, width: "7rem" },
               { label: t("Actions"), width: "12rem", noClip: true, className: "text-right" },
             ]}

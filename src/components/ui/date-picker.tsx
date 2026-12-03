@@ -219,7 +219,7 @@ export function DatePicker({
               aria-expanded={mode === "months"}
               className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-sm font-semibold text-slate-800 hover:bg-slate-100"
             >
-              {mode === "days" ? t.date(`${MONTHS[m - 1]} ${y}`) : y}
+              {mode === "days" ? t.date(`${MONTHS[m - 1]} ${y}`) : t.digits(y)}
               <ChevronDown
                 className={cn(
                   "size-3.5 text-slate-500 transition",
@@ -291,7 +291,7 @@ export function DatePicker({
                       setOpen(false);
                     }}
                     aria-pressed={selected}
-                    aria-label={formatDate(d)}
+                    aria-label={t.date(formatDate(d))}
                     className={cn(
                       "flex h-8 items-center justify-center rounded-md text-sm tabular-nums transition",
                       selected
@@ -304,7 +304,7 @@ export function DatePicker({
                         "ring-1 ring-inset ring-blue-600/50",
                     )}
                   >
-                    {Number(d.slice(8))}
+                    {t.digits(Number(d.slice(8)))}
                   </button>
                 );
               })}

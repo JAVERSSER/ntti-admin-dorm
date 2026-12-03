@@ -25,7 +25,7 @@ export function Badge({ tone = "gray", children, className }: { tone?: Tone; chi
 }
 
 const STATUS: Record<string, { tone: Tone; label: string }> = {
-  pending: { tone: "yellow", label: "Pending" },
+  pending: { tone: "yellow", label: "Waiting for review" },
   approved: { tone: "blue", label: "Approved" },
   rejected: { tone: "rose", label: "Rejected" },
   active: { tone: "blue", label: "Active" },

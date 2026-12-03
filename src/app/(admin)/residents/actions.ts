@@ -96,7 +96,7 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
     if (layoutError) {
       // The sample's "Students" sheet was deleted or renamed: say so instead of listing columns.
       const missingSheet = isXlsx && (table as { found?: boolean }).found === false;
-      return { ok: false, error: missingSheet ? t("Rejected: the “Students” sheet is missing. Put your students in the “Students” sheet of the sample file (don't delete or rename it), then upload again.") : layoutError };
+      return { ok: false, error: missingSheet ? t("Rejected: the “Students” sheet is missing. Put your residents in the “Students” sheet of the sample file (don't delete or rename it), then upload again.") : layoutError };
     }
     const columns = residentColumnsOf(table);
 

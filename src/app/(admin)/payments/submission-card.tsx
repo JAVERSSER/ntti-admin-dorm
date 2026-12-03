@@ -137,8 +137,8 @@ export function PaymentDetail({
       title={t("Reject this payment?")}
       description={
         abaReview
-          ? t("{name} · Room {room} will count as not paid, and the student is told to contact the office about a refund. Refund the money in ABA yourself: rejecting here does not send it back.", who)
-          : t("{name} · Room {room} will count as not paid. The reason is shown in the payment details.", who)
+          ? t("{name} · Room {room} will count as unpaid, and the resident is told to contact the office about a refund. Refund the money in ABA yourself: rejecting here does not send it back.", who)
+          : t("{name} · Room {room} will count as unpaid. The reason is shown in the payment details.", who)
       }
       confirmLabel={t("Reject")}
       confirmVariant="danger"
@@ -278,7 +278,7 @@ export function PaymentDetail({
           {/* 2. Who paid and how. */}
           <section className="px-4 py-3">
             <dl className="space-y-1.5 text-sm">
-              <Row label={t("Student")} value={[s.grade, s.institution].filter(Boolean).join(" · ") || "—"} />
+              <Row label={t("Studies")} value={[s.grade, s.institution].filter(Boolean).join(" · ") || "—"} />
               <Row label={t("Paid via")} value={paidVia(s, t)} />
               {s.receipt_no && <Row label={t("Receipt no.")} value={<span className="font-mono">{s.receipt_no}</span>} />}
               {s.is_late && <Row label={t("Late payment")} value={<span className="text-violet-700 dark:text-violet-400">{t("Paid after the last day to pay")}</span>} />}
@@ -290,7 +290,7 @@ export function PaymentDetail({
             <ol className="space-y-3">
               <Step tone="slate" label={t("Submitted")} when={s.submittedAt} ago={timeAgo(s.created_at, t)} />
               {s.status === "pending" ? (
-                <Step tone="amber" label={t("Waiting review")} />
+                <Step tone="amber" label={t("Waiting for review")} />
               ) : s.status === "rejected" ? (
                 <Step tone="rose" label={t("Rejected")} when={s.reviewedAtLabel} ago={timeAgo(s.reviewed_at, t)} note={s.admin_note} />
               ) : s.payway_tran_id && !s.reviewedAtLabel ? (

@@ -5,6 +5,6 @@ export const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/payments", label: "Payments", icon: Receipt },
   { href: "/expenses", label: "Expenses", icon: HandCoins },
   { href: "/summary", label: "Monthly summary", icon: CalendarRange },
-  { href: "/setup", label: "Setup", icon: ListChecks },
+  { href: "/setup", label: "Residents & lists", icon: ListChecks },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

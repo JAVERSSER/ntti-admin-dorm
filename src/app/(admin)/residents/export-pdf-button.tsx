@@ -69,19 +69,19 @@ export function ExportUnpaidButton({ month }: { month?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener" className={buttonClasses("secondary")}>
       <UserX className="h-4 w-4" aria-hidden />
-      {t("Export not paid")}
+      {t("Export unpaid")}
     </a>
   );
 }
 
-/** Downloads the residents who have not paid for the chosen month as Excel (same people as Export not paid). */
+/** Downloads every resident for the chosen month as Excel, each with their pay status (paid, waiting review, not paid, rejected). */
 export function ExportUnpaidExcelButton({ month }: { month?: string }) {
   const t = useT();
   const href = `/residents/unpaid-excel${unpaidQuery(useSearchParams(), month)}`;
   return (
     <a href={href} download className={buttonClasses("secondary")}>
       <Sheet className="h-4 w-4" aria-hidden />
-      {t("Export Excel not paid")}
+      {t("Export pay status")}
     </a>
   );
 }

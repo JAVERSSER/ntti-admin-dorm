@@ -122,7 +122,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50"
                     >
                       <span className="font-medium text-slate-900">{s.student_name}</span>
-                      <span className="text-slate-500">· {s.room} · {t(s.status === "approved" ? "Approved" : s.status === "rejected" ? "Rejected" : "Pending")}</span>
+                      <span className="text-slate-500">· {s.room} · {t(s.status === "approved" ? "Approved" : s.status === "rejected" ? "Rejected" : "Waiting for review")}</span>
                     </Link>
                   </li>
                 ))}

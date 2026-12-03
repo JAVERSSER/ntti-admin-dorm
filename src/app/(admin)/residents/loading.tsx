@@ -1,6 +1,6 @@
 import { Bone, SkeletonCard, SkeletonFilterBar, SkeletonPage, SkeletonTable } from "@/components/ui/skeleton";
 
-// Same layout as the Residents page: header with Export not paid / Export PDF / Upload / Add resident,
+// Same layout as the Residents page: header with Export unpaid / Export PDF / Upload / Add resident,
 // then the search row (search, Paid, Not paid) and the residents list: cards on phones, the table from md up.
 export default function Loading() {
   return (

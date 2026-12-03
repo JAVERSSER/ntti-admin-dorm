@@ -41,11 +41,11 @@ export function addTable(wb: ExcelJS.Workbook, name: string, columns: Column[], 
   return ws;
 }
 
-/** Bold "Total" row summing the given 1-based columns over the data rows. */
-export function addTotalRow(ws: ExcelJS.Worksheet, labelColumn: number, sumColumns: number[]) {
+/** Bold total row (`label`, already translated) summing the given 1-based columns over the data rows. */
+export function addTotalRow(ws: ExcelJS.Worksheet, labelColumn: number, sumColumns: number[], label = "Total") {
   const last = ws.rowCount;
   const cells: ExcelJS.CellValue[] = [];
-  cells[labelColumn - 1] = "Total";
+  cells[labelColumn - 1] = label;
   for (const c of sumColumns) {
     const col = ws.getColumn(c).letter;
     cells[c - 1] = { formula: `SUM(${col}2:${col}${last})` } as ExcelJS.CellFormulaValue;

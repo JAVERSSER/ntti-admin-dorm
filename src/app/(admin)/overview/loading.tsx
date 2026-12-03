@@ -1,6 +1,6 @@
 import { Bone, SkeletonCard, SkeletonPage } from "@/components/ui/skeleton";
 
-// Same layout as the Overview page: header with Export not paid (PDF / Excel) and Refresh, the month select
+// Same layout as the Overview page: header with Export unpaid (PDF), Export pay status (Excel) and Refresh, the month select
 // with "This month", the progress card (people paid + %, bar, Paid / Waiting review / Not paid boxes),
 // the Rooms card with room cards, then the "Last n months" comparison list.
 export default function Loading() {

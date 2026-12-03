@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { PAYMENT_RETENTION_MONTHS } from "@/lib/cleanup";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -8,15 +9,17 @@ import { matchPayments, nameKey, type SubmissionLite } from "@/lib/match";
 import { currentPayMonth, parseDefault, parsePeriods } from "@/lib/payment-periods";
 import { paidAmount } from "@/lib/money";
 import { ExcelJS, KHMER_TITLE_FONT, USD, addTable, addTotalRow, styleHeader, xlsxResponse } from "@/lib/xlsx";
-import { categoryLabel, addExpenseSheets, addMonthlySummarySheet } from "@/lib/expense-sheets";
+import { categoryText } from "@/lib/expense-categories";
+import { addExpenseSheets, addMonthlySummarySheet } from "@/lib/expense-sheets";
 import type { Admin, AppSettings, Degree, DormExpense, DormResident, Grade, Institution, Major, PaymentSubmission, Room } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-const PAY_LABEL = { paid: "Paid", pending: "Waiting review", rejected: "Rejected", unpaid: "Not paid" } as const;
-const STATUS_LABEL = { approved: "Approved", pending: "Waiting review", rejected: "Rejected" } as const;
+const PAY_LABEL = { paid: "Paid", pending: "Waiting for review", rejected: "Rejected", unpaid: "Unpaid" } as const;
+const STATUS_LABEL = { approved: "Approved", pending: "Waiting for review", rejected: "Rejected" } as const;
 const key = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 const yesNo = (b: boolean) => (b ? "Active" : "Inactive");
+// Every text below is an English key, shown in the admin's language through t() (Khmer or English).
 
 /**
  * Full report of the whole system as one Excel workbook, one sheet per section of the admin app:
@@ -63,34 +66,37 @@ export async function GET(request: Request) {
   // "This month" = the payment month from Settings → Payment schedule, like the other admin pages
   // (during extra days after a month ends it is still that month).
   const month = only ?? currentPayMonth(closedDaysToday(), parsePeriods(settings?.payment_periods), parseDefault(settings?.payment_default));
-  const period = only ? formatMonth(`${only}-01`) : "All months";
+  const t = await getT();
+  const monthText = (v: string) => t.date(formatMonth(v));
+  const when = (v: string | Date) => t.date(formatDateTime(v));
+  const period = only ? monthText(`${only}-01`) : t("All months");
 
   const wb = new ExcelJS.Workbook();
   wb.creator = me.username || me.email;
   wb.created = new Date();
 
   // ---- Summary -------------------------------------------------------------
-  const summary = wb.addWorksheet("Summary");
+  const summary = wb.addWorksheet(t("Summary"));
   summary.columns = [{ width: 26 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
-  summary.addRow([`${settings?.dormitory_name ?? "Dormitory"} — Report (${period})`]).font = { name: KHMER_TITLE_FONT, size: 16 };
-  summary.addRow([`Exported ${formatDateTime(new Date())} by ${me.username || me.email}`]).font = { italic: true, color: { argb: "FF64748B" } };
+  summary.addRow([t("{name} — Report ({period})", { name: settings?.dormitory_name ?? t("Dormitory"), period })]).font = { name: KHMER_TITLE_FONT, size: 16 };
+  summary.addRow([t("Exported {date} by {name}", { date: when(new Date()), name: me.username || me.email })]).font = { italic: true, color: { argb: "FF64748B" } };
   summary.addRow([]);
   const facts: [string, ExcelJS.CellValue][] = [
-    ["Monthly fee", fee ?? "Not set"],
-    ["Current residents", active.length],
-    ["Moved out", residents.length - active.length],
-    ["Rooms", (roomsRes.data ?? []).length],
-    ["Schools", (schoolsRes.data ?? []).length],
-    [only ? `Payments (${period})` : "Payments (all kept months)", payments.length],
-    [only ? `Expenses (${period})` : "Expenses (all time)", expenses.length],
+    [t("Monthly fee"), fee ?? t("Not set")],
+    [t("Current residents"), active.length],
+    [t("Moved out"), residents.length - active.length],
+    [t("Rooms"), (roomsRes.data ?? []).length],
+    [t("Schools"), (schoolsRes.data ?? []).length],
+    [only ? t("Payments ({period})", { period }) : t("Payments (all kept months)"), payments.length],
+    [only ? t("Expenses ({period})", { period }) : t("Expenses (all time)"), expenses.length],
   ];
-  for (const [label, value] of facts) {
+  for (const [i, [label, value]] of facts.entries()) {
     const row = summary.addRow([label, value]);
     row.getCell(1).font = { bold: true };
-    if (label === "Monthly fee" && typeof value === "number") row.getCell(2).numFmt = USD;
+    if (i === 0 && typeof value === "number") row.getCell(2).numFmt = USD; // the monthly fee
   }
   summary.addRow([]);
-  const monthHeader = summary.addRow(["Month", "Approved payments", "Collected", "Spent", "Balance", "Paid residents"]);
+  const monthHeader = summary.addRow([t("Month"), t("Approved payments"), t("Received"), t("Expenses"), t("Balance"), t("Paid residents")]);
   styleHeader(monthHeader);
   const firstMonthRow = summary.rowCount + 1;
 
@@ -101,64 +107,64 @@ export async function GET(request: Request) {
     const collected = approved.reduce((s, p) => s + paidAmount(p, fee), 0);
     const spent = expenses.filter((e) => e.for_month.startsWith(m)).reduce((s, e) => s + Number(e.amount), 0);
     const r = summary.rowCount + 1;
-    const row = summary.addRow([formatMonth(`${m}-01`), approved.length, collected, spent, { formula: `C${r}-D${r}`, result: collected - spent }, new Set(approved.map((p) => nameKey(p.student_name))).size]);
+    const row = summary.addRow([monthText(`${m}-01`), approved.length, collected, spent, { formula: `C${r}-D${r}`, result: collected - spent }, new Set(approved.map((p) => nameKey(p.student_name))).size]);
     [3, 4, 5].forEach((c) => (row.getCell(c).numFmt = USD));
   }
   if (months.length) {
     const last = summary.rowCount;
-    const row = summary.addRow(["Total", ...["B", "C", "D", "E"].map((c) => ({ formula: `SUM(${c}${firstMonthRow}:${c}${last})` }))]);
+    const row = summary.addRow([t("Total"), ...["B", "C", "D", "E"].map((c) => ({ formula: `SUM(${c}${firstMonthRow}:${c}${last})` }))]);
     row.font = { bold: true };
     [3, 4, 5].forEach((c) => (row.getCell(c).numFmt = USD));
     row.eachCell((c) => (c.border = { top: { style: "thin" } }));
   }
   summary.addRow([]);
-  summary.addRow([`Note: payments older than ${PAYMENT_RETENTION_MONTHS} months are deleted automatically.`]).font = { italic: true, color: { argb: "FF64748B" } };
+  summary.addRow([t("Note: payments older than {n} months are deleted automatically.", { n: PAYMENT_RETENTION_MONTHS })]).font = { italic: true, color: { argb: "FF64748B" } };
 
   // ---- Payments --------------------------------------------------------------
   const pay = addTable(
     wb,
-    "Payments",
+    t("Payments"),
     [
-      { header: "Month", width: 15 }, { header: "Reference", width: 12 }, { header: "Room", width: 10 }, { header: "Student", width: 26 },
-      { header: "Grade", width: 10 }, { header: "School", width: 22 }, { header: "Method", width: 13 }, { header: "Status", width: 15 },
-      { header: "Collected", width: 12, money: true }, { header: "Submitted", width: 18 }, { header: "Paid at", width: 18 },
-      { header: "Reviewed by", width: 16 }, { header: "Reviewed at", width: 18 }, { header: "Admin note", width: 30 },
+      { header: t("Month"), width: 15 }, { header: t("Reference"), width: 12 }, { header: t("Room"), width: 10 }, { header: t("Resident"), width: 26 },
+      { header: t("Grade"), width: 10 }, { header: t("School"), width: 22 }, { header: t("Method"), width: 13 }, { header: t("Status"), width: 15 },
+      { header: t("Received"), width: 12, money: true }, { header: t("Submitted"), width: 18 }, { header: t("Paid at"), width: 18 },
+      { header: t("Reviewed by"), width: 16 }, { header: t("Reviewed at"), width: 18 }, { header: t("Admin note"), width: 30 },
     ],
     payments.map((p) => [
-      formatMonth(p.for_month), p.reference, p.room, p.student_name, p.grade, p.institution,
-      p.payway_tran_id ? "ABA PayWay" : "Screenshot", STATUS_LABEL[p.status],
+      monthText(p.for_month), p.reference, p.room, p.student_name, p.grade, p.institution,
+      p.payway_tran_id ? "ABA PayWay" : t("Screenshot"), t(STATUS_LABEL[p.status]),
       paidAmount(p, fee),
-      formatDateTime(p.created_at), p.paid_at ? formatDateTime(p.paid_at) : "",
-      p.reviewed_by ? (adminName.get(p.reviewed_by) ?? "") : "", p.reviewed_at ? formatDateTime(p.reviewed_at) : "", p.admin_note ?? "",
+      when(p.created_at), p.paid_at ? when(p.paid_at) : "",
+      p.reviewed_by ? (adminName.get(p.reviewed_by) ?? "") : "", p.reviewed_at ? when(p.reviewed_at) : "", p.admin_note ?? "",
     ]),
   );
-  if (payments.length) addTotalRow(pay, 8, [9]);
+  if (payments.length) addTotalRow(pay, 8, [9], t("Total"));
 
   // ---- Expenses --------------------------------------------------------------
   const exp = addTable(
     wb,
-    "Expenses",
-    [{ header: "Month", width: 15 }, { header: "Date", width: 12 }, { header: "Category", width: 22 }, { header: "Expense", width: 34 }, { header: "Name", width: 22 }, { header: "Amount", width: 12, money: true }, { header: "Note", width: 36 }, { header: "Added by", width: 16 }],
-    expenses.map((e) => [formatMonth(e.for_month), e.spent_on, categoryLabel(e.category), e.title, e.payee_name ?? "", Number(e.amount), e.note ?? "", e.created_by ? (adminName.get(e.created_by) ?? "") : ""]),
+    t("Expenses"),
+    [{ header: t("Month"), width: 15 }, { header: t("Date"), width: 12 }, { header: t("Category"), width: 22 }, { header: t("Expense"), width: 34 }, { header: t("Name"), width: 22 }, { header: t("Amount"), width: 12, money: true }, { header: t("Note"), width: 36 }, { header: t("Added by"), width: 16 }],
+    expenses.map((e) => [monthText(e.for_month), e.spent_on, categoryText(t, e.category), e.title, e.payee_name ?? "", Number(e.amount), e.note ?? "", e.created_by ? (adminName.get(e.created_by) ?? "") : ""]),
   );
-  if (expenses.length) addTotalRow(exp, 5, [6]);
-  addExpenseSheets(wb, expenses, { totalSheetName: "Expenses by month", perMonth: false });
-  addMonthlySummarySheet(wb, expenses, payments, residents, fee);
+  if (expenses.length) addTotalRow(exp, 5, [6], t("Total"));
+  addExpenseSheets(wb, expenses, t, { totalSheetName: "Expenses by month", perMonth: false });
+  addMonthlySummarySheet(wb, expenses, payments, residents, fee, t);
 
   // ---- Residents (with this month's payment status) --------------------------
   const { result } = matchPayments(active, payments.filter((p) => p.for_month.startsWith(month)) as SubmissionLite[]);
   addTable(
     wb,
-    "Residents",
+    t("Residents"),
     [
-      { header: "Room", width: 10 }, { header: "Full name", width: 26 }, { header: "Phone", width: 16 }, { header: "Degree", width: 18 }, { header: "Major", width: 22 },
-      { header: "Grade", width: 10 }, { header: "School", width: 22 }, { header: "Status", width: 11 },
-      { header: `Payment ${formatMonth(`${month}-01`)}`, width: 18 }, { header: "Note", width: 30 }, { header: "Added", width: 18 },
+      { header: t("Room"), width: 10 }, { header: t("Full name"), width: 26 }, { header: t("Phone"), width: 16 }, { header: t("Degree"), width: 18 }, { header: t("Major"), width: 22 },
+      { header: t("Grade"), width: 10 }, { header: t("School"), width: 22 }, { header: t("Status"), width: 11 },
+      { header: t("Payment {month}", { month: monthText(`${month}-01`) }), width: 18 }, { header: t("Note"), width: 30 }, { header: t("Added"), width: 18 },
     ],
     residents.map((r) => [
       r.room, r.full_name, r.phone ?? "", r.degree ?? "", r.major ?? "", r.grade ?? "", r.institution ?? "",
-      r.is_active ? "Living here" : "Moved out", r.is_active ? PAY_LABEL[result.get(r.id)?.state ?? "unpaid"] : "",
-      r.note ?? "", formatDateTime(r.created_at),
+      t(r.is_active ? "Living here" : "Moved out"), r.is_active ? t(PAY_LABEL[result.get(r.id)?.state ?? "unpaid"]) : "",
+      r.note ?? "", when(r.created_at),
     ]),
   );
 
@@ -170,29 +176,29 @@ export async function GET(request: Request) {
 
   addTable(
     wb,
-    "Rooms",
-    [{ header: "Room", width: 14 }, { header: "Phone", width: 16 }, { header: "Status", width: 10 }, { header: "Created", width: 18 }],
-    ((roomsRes.data ?? []) as Room[]).map((r) => [r.name, r.phone ?? "", yesNo(r.is_active), formatDateTime(r.created_at)]),
+    t("Rooms"),
+    [{ header: t("Room"), width: 14 }, { header: t("Phone"), width: 16 }, { header: t("Status"), width: 10 }, { header: t("Created"), width: 18 }],
+    ((roomsRes.data ?? []) as Room[]).map((r) => [r.name, r.phone ?? "", t(yesNo(r.is_active)), when(r.created_at)]),
   );
-  const listColumns = (label: string) => [{ header: "Order", width: 8 }, { header: label, width: 30 }, { header: "Status", width: 10 }, { header: "Residents", width: 11 }];
-  addTable(wb, "Degrees", listColumns("Degree"), ((degreesRes.data ?? []) as Degree[]).map((d) => [d.sort_order, d.name, yesNo(d.is_active), count("degree", d.name)]));
-  addTable(wb, "Majors", listColumns("Major"), ((majorsRes.data ?? []) as Major[]).map((d) => [d.sort_order, d.name, yesNo(d.is_active), count("major", d.name)]));
-  addTable(wb, "Grades", listColumns("Grade"), ((gradesRes.data ?? []) as Grade[]).map((d) => [d.sort_order, d.name, yesNo(d.is_active), count("grade", d.name)]));
+  const listColumns = (label: string) => [{ header: t("Order"), width: 8 }, { header: t(label), width: 30 }, { header: t("Status"), width: 10 }, { header: t("Residents"), width: 11 }];
+  addTable(wb, t("Degrees"), listColumns("Degree"), ((degreesRes.data ?? []) as Degree[]).map((d) => [d.sort_order, d.name, t(yesNo(d.is_active)), count("degree", d.name)]));
+  addTable(wb, t("Majors"), listColumns("Major"), ((majorsRes.data ?? []) as Major[]).map((d) => [d.sort_order, d.name, t(yesNo(d.is_active)), count("major", d.name)]));
+  addTable(wb, t("Grades"), listColumns("Grade"), ((gradesRes.data ?? []) as Grade[]).map((d) => [d.sort_order, d.name, t(yesNo(d.is_active)), count("grade", d.name)]));
   addTable(
     wb,
-    "Schools",
-    [{ header: "Code", width: 12 }, { header: "School", width: 40 }, { header: "Status", width: 10 }, { header: "Residents", width: 11 }],
-    ((schoolsRes.data ?? []) as Institution[]).map((s) => [s.code, s.name, yesNo(s.is_active), count("institution", s.code, s.name)]),
+    t("Schools"),
+    [{ header: t("Code"), width: 12 }, { header: t("School"), width: 40 }, { header: t("Status"), width: 10 }, { header: t("Residents"), width: 11 }],
+    ((schoolsRes.data ?? []) as Institution[]).map((s) => [s.code, s.name, t(yesNo(s.is_active)), count("institution", s.code, s.name)]),
   );
 
   // ---- Settings (no passwords: they are stored encrypted) --------------------
   const set = addTable(
     wb,
-    "Settings",
-    [{ header: "Username", width: 18 }, { header: "Email", width: 30 }, { header: "Role", width: 14 }, { header: "Status", width: 10 }, { header: "Since", width: 18 }],
-    admins.map((a) => [a.username ?? "", a.email, a.role === "super_admin" ? "Super admin" : "Admin", yesNo(a.is_active), formatDateTime(a.created_at)]),
+    t("Settings"),
+    [{ header: t("Username"), width: 18 }, { header: t("Email"), width: 30 }, { header: t("Role"), width: 14 }, { header: t("Status"), width: 10 }, { header: t("Since"), width: 18 }],
+    admins.map((a) => [a.username ?? "", a.email, t(a.role === "super_admin" ? "Super admin" : "Admin"), t(yesNo(a.is_active)), when(a.created_at)]),
   );
-  set.spliceRows(1, 0, ["Dormitory", settings?.dormitory_name ?? ""], ["Monthly fee", fee ?? "Not set"], ["Last changed", settings ? formatDateTime(settings.updated_at) : ""], [], ["Administrators"]);
+  set.spliceRows(1, 0, [t("Dormitory"), settings?.dormitory_name ?? ""], [t("Monthly fee"), fee ?? t("Not set")], [t("Last changed"), settings ? when(settings.updated_at) : ""], [], [t("Administrators")]);
   [1, 2, 3, 5].forEach((r) => (set.getRow(r).getCell(1).font = { bold: true }));
   if (fee) set.getRow(2).getCell(2).numFmt = USD;
   styleHeader(set.getRow(6));

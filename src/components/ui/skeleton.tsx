@@ -3,7 +3,6 @@
 // FilterBar, Table and Card, so the page does not jump when the data arrives.
 import type { ReactNode } from "react";
 import { tableMinWidth } from "./table-width";
-import { ReloadIfStuck } from "./slow-reload";
 import { cn } from "./cn";
 import { PAGE_SIZE } from "./page-size";
 
@@ -11,15 +10,7 @@ export function Bone({ className }: { className?: string }) {
   return <div className={cn("rounded bg-slate-200/80", className)} />;
 }
 
-export function SkeletonPage({ children }: { children: ReactNode }) {
-  return (
-    <div className="skeleton" aria-busy="true" aria-label="Loading">
-      {children}
-      {/* Still loading after a few seconds: load the page again. */}
-      <ReloadIfStuck />
-    </div>
-  );
-}
+export { SkeletonPage } from "./skeleton-page";
 
 /** Same layout as PageHeader: title + description on the left, buttons on the right. */
 export function SkeletonHeader({ buttons = 1 }: { buttons?: number }) {

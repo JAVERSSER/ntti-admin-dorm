@@ -55,8 +55,8 @@ export async function checkWithAba(tranIds: string[]): Promise<ActionResult> {
     const t = await getT();
     const parts = [
       paid ? t("{n} paid and recorded", { n: paid }) : null,
-      review ? t("{n} paid with a different amount (waiting review)", { n: review }) : null,
-      notPaid ? t("{n} not paid", { n: notPaid }) : null,
+      review ? t("{n} paid with a different amount (waiting for review)", { n: review }) : null,
+      notPaid ? t("{n} unpaid", { n: notPaid }) : null,
       errors ? t("{n} could not be checked, try again", { n: errors }) : null,
     ].filter(Boolean);
     const message = t("Checked {n} with ABA: {result}.", { n: results.length, result: parts.join(" · ") || t("no answer") });

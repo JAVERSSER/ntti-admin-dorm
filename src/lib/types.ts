@@ -146,6 +146,21 @@ export interface DormExpense {
   /** Who was paid (optional), e.g. the security guard's name. */
   payee_name?: string | null;
   note: string | null;
+  /** The monthly bill this expense was recorded from, if any. */
+  recurring_id?: string | null;
   created_by: string | null;
+  created_at: string;
+}
+
+/** A monthly bill: an expense paid every month (security guard, cleaning, …), recorded by the admin each month. */
+export interface RecurringExpense {
+  id: string;
+  category: ExpenseCategory;
+  title: string;
+  amount: number | string;
+  payee_name: string | null;
+  note: string | null;
+  /** First month the bill is due (YYYY-MM-01); earlier months do not list it. */
+  start_month: string;
   created_at: string;
 }

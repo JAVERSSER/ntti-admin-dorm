@@ -58,7 +58,7 @@ export default async function MonthlySummaryPage({ searchParams }: PageProps<"/s
     <>
       <PageHeader
         title={t("Monthly summary")}
-        description={t("Total due, students paid and not paid, still owed, spent and remaining each month, by year")}
+        description={t("Expected, paid and unpaid residents, received, unpaid amount, expenses and balance each month, by year")}
         actions={
           // The year shown below (or All years) as an Excel file.
           <a href={`/summary/export-excel?year=${year}`} download className={buttonClasses("secondary")}>
@@ -104,13 +104,13 @@ async function YearSummary({ data, year, payMonth, t }: { data: SummaryData; yea
 
   const columns = [
     { label: shown === "all" ? t("Year") : t("Month") },
-    { label: t("Total due"), className: "text-right" },
-    { label: t("Students paid"), className: "text-right" },
-    { label: t("Students not paid"), className: "text-right" },
-    { label: t("Collected"), className: "text-right" },
-    { label: t("Still owed"), className: "text-right" },
-    { label: t("Spent"), className: "text-right" },
-    { label: t("Remaining"), className: "text-right" },
+    { label: t("Expected"), className: "text-right" },
+    { label: t("Paid"), className: "text-right" },
+    { label: t("Unpaid"), className: "text-right" },
+    { label: t("Received"), className: "text-right" },
+    { label: t("Unpaid amount"), className: "text-right" },
+    { label: t("Expenses"), className: "text-right" },
+    { label: t("Balance"), className: "text-right" },
   ];
 
   let rows: SummaryRow[];
@@ -127,7 +127,7 @@ async function YearSummary({ data, year, payMonth, t }: { data: SummaryData; yea
         cellClassNames: [undefined, "tabular-nums", undefined, undefined, "tabular-nums", cn("tabular-nums", s.owed > 0 && "text-amber-600"), "tabular-nums", remainingClass(s.remaining)],
         cells: [
           <span key="y">
-            <Link href={yearHref(y, payYear)} scroll={false} className="font-medium text-slate-900 hover:underline">{y} ›</Link>
+            <Link href={yearHref(y, payYear)} scroll={false} className="font-medium text-slate-900 hover:underline">{t.digits(y)} ›</Link>
             <span className="block text-xs font-normal text-slate-400">{t("{n} months", { n: list.length })}</span>
           </span>,
           money(s.due),
@@ -181,7 +181,7 @@ async function YearSummary({ data, year, payMonth, t }: { data: SummaryData; yea
     total = add(list);
   }
 
-  const totalLabel = shown === "all" ? t("All years") : t("{year} total", { year: shown });
+  const totalLabel = shown === "all" ? t("All years") : t("{year} total", { year: t.digits(shown) });
   const td = "truncate px-3 py-3 text-right tabular-nums text-slate-900";
 
   return (
@@ -205,7 +205,7 @@ async function YearSummary({ data, year, payMonth, t }: { data: SummaryData; yea
                 {totalLabel}
                 {shown === "all" && (
                   <span className="block text-xs font-normal text-slate-500">
-                    {t("All time remaining")}: <span className={allTime.remaining < 0 ? "text-red-600" : undefined}>{formatUsd(allTime.remaining)}</span>
+                    {t("All time balance")}: <span className={allTime.remaining < 0 ? "text-red-600" : undefined}>{formatUsd(allTime.remaining)}</span>
                   </span>
                 )}
               </span>,
@@ -233,7 +233,7 @@ async function YearSummary({ data, year, payMonth, t }: { data: SummaryData; yea
                 {/* Every year together: the real cash balance. Only in All years; a single year shows just its own total. */}
                 {shown === "all" && (
                   <tr className="text-sm text-slate-500">
-                    <td colSpan={7} className="px-3 pb-3 pt-0">{t("All time remaining")}</td>
+                    <td colSpan={7} className="px-3 pb-3 pt-0">{t("All time balance")}</td>
                     <td className={cn("px-3 pb-3 pt-0 text-right font-medium tabular-nums", allTime.remaining < 0 && "text-red-600")}>
                       {formatUsd(allTime.remaining)}
                     </td>
@@ -264,7 +264,7 @@ function YearBar({ years, shown, payYear, t }: { years: string[]; shown: string;
             y === shown ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800",
           )}
         >
-          {y === "all" ? t("All years") : y}
+          {y === "all" ? t("All years") : t.digits(y)}
         </Link>
       ))}
     </nav>

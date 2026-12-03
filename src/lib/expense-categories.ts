@@ -1,5 +1,6 @@
 import { EXPENSE_CATEGORIES } from "@/lib/validation";
 import { km } from "@/i18n/km";
+import type { T } from "@/i18n/core";
 
 /**
  * Expense categories: the built-in ones (stored by key, e.g. "security", shown translated)
@@ -16,6 +17,11 @@ export function categoryLabel(value: string): string {
 
 export function isBuiltinCategory(value: string): boolean {
   return BUILTIN.has(value);
+}
+
+/** A category as shown in the admin language: built-in ones translated, typed ones as typed. */
+export function categoryText(t: T, value: string): string {
+  return isBuiltinCategory(value) ? t(categoryLabel(value)) : value;
 }
 
 /**

@@ -35,10 +35,10 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
 
   return (
     <>
-      <PageHeader title={t("Setup")} description={t("Your students, and the lists people choose from on the payment and resident forms.")} />
+      <PageHeader title={t("Residents & lists")} description={t("Your residents, and the lists people choose from on the payment and resident forms.")} />
       <SetupTabBar
         tab={tab}
-        label={t("Setup")}
+        label={t("Residents & lists")}
         tabs={SETUP_TABS.map(({ key, label }) => ({ key, label: t(label) }))}
         counts={counts}
       />

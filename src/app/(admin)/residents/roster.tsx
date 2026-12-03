@@ -86,7 +86,7 @@ export function ResidentsRoster({ rows, rooms, formOptions }: { rows: DormReside
       {visible.length === 0 ? (
         <EmptyState
           title={t("No residents found")}
-          description={rows.length === 0 ? t("Add students one by one, or upload the Excel file.") : t("Try another filter, or add residents.")}
+          description={rows.length === 0 ? t("Add residents one by one, or upload the Excel file.") : t("Try another filter, or add residents.")}
         />
       ) : (
         <SortableTable

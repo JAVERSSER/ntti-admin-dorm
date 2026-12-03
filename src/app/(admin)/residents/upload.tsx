@@ -92,8 +92,8 @@ export function UploadButton() {
         open={open}
         onClose={() => !pending && setOpen(false)}
         size="xl"
-        title={t("Upload students")}
-        description={t("Add many students at once with the sample Excel file (or a CSV). The file must follow the sample exactly: the same {n} columns, in the same order, with no extra columns.", { n: RESIDENT_COLUMNS.length })}
+        title={t("Upload residents")}
+        description={t("Add many residents at once with the sample Excel file (or a CSV). The file must follow the sample exactly: the same {n} columns, in the same order, with no extra columns.", { n: RESIDENT_COLUMNS.length })}
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
@@ -187,7 +187,7 @@ export function UploadButton() {
             <p className="font-semibold text-slate-900">{t("Rules")}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               <li>{t("Keep the first row exactly as in the sample. Adding, removing, renaming or moving a column is rejected.")}</li>
-              <li>{t("One student per row. A student already in the same room with the same name is updated, not added twice.")}</li>
+              <li>{t("One resident per row. A resident already in the same room with the same name is updated, not added twice.")}</li>
               <li>{t("Fill the “Students” sheet of the sample and upload that .xlsx file as it is. A CSV must be saved as “CSV UTF-8” so Khmer names stay correct.")}</li>
               <li>{t("If any row has a problem, nothing is imported, so you can fix the file and upload it again.")}</li>
             </ul>

@@ -14,7 +14,8 @@ import { ConfirmAction } from "@/components/ui/confirm-action";
 import { MonthSelect } from "../payments/month-select";
 import { ExpenseFormButton } from "./expense-form";
 import { deleteExpense } from "./actions";
-import type { DormExpense } from "@/lib/types";
+import { MonthlyBills } from "./monthly-bills";
+import type { DormExpense, RecurringExpense } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { getPayMonth, isPickableMonth } from "@/lib/pay-month";
 import { fetchAll } from "@/lib/fetch-all";
@@ -46,10 +47,20 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   if (category && category.length <= 60) list = list.eq("category", category);
   if (q) list = list.or(`title.ilike.%${q}%,note.ilike.%${q}%,payee_name.ilike.%${q}%`);
 
-  const [listRes, allExpensesRes, t] = await Promise.all([
+  // Monthly bills due in the month shown (none with "All months"), and the ones already recorded for it.
+  const billsQuery =
+    month === "all"
+      ? null
+      : Promise.all([
+          supabase.from("recurring_expenses").select("*").lte("start_month", `${month}-01`).order("created_at"),
+          supabase.from("dorm_expenses").select("recurring_id, amount, spent_on").eq("for_month", `${month}-01`).not("recurring_id", "is", null),
+        ]);
+
+  const [listRes, allExpensesRes, t, billsRes] = await Promise.all([
     list.order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
     allExpenses,
     tPromise,
+    billsQuery,
   ]);
   const rows = (listRes.data ?? []) as DormExpense[];
   const periodLabel = month === "all" ? t("All months") : t.date(formatMonth(`${month}-01`));
@@ -82,7 +93,20 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   // Built-in categories plus the ones typed by hand on any expense; shown translated when built in.
   const categories = categoryValues((allExpensesRes.data ?? []).map((e) => e.category));
   const label = (c: string) => (isBuiltinCategory(c) ? t(categoryLabel(c)) : c);
-  const addButton = <ExpenseFormButton categories={categories} defaultMonth={month === "all" ? payMonth : month} today={today} />;
+  // Before the Monthly bills migration has run, the queries fail: the box just does not show.
+  const bills = (billsRes && !billsRes[0].error ? billsRes[0].data ?? [] : []) as RecurringExpense[];
+  const recorded = new Map(
+    (billsRes && !billsRes[1].error ? billsRes[1].data ?? [] : []).map((e) => [e.recurring_id as string, { amount: e.amount, spent_on: e.spent_on }]),
+  );
+
+  const addButton = (
+    <>
+      {month !== "all" && bills.length > 0 && (
+        <MonthlyBills bills={bills} recorded={recorded} month={month} periodLabel={periodLabel} categories={categories} categoryName={label} today={today} t={t} />
+      )}
+      <ExpenseFormButton categories={categories} defaultMonth={month === "all" ? payMonth : month} today={today} />
+    </>
+  );
 
   return (
     <>
@@ -92,14 +116,13 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         description={t("Money spent on the dormitory · {period}", { period: periodLabel })}
         actions={
           // Whole workbook, every month: Monthly summary sheet, Total (month × category), one sheet per month.
-          <a href="/expenses/export-excel" download className={buttonClasses("secondary")}>
+          <a href="/expenses/export-excel" download className={buttonClasses("secondary")} title={t("Every month: a summary sheet, a total sheet and one sheet per month")}>
             <FileSpreadsheet className="h-4 w-4" aria-hidden />
             {t("Export Excel")}
           </a>
         }
       />
       {listRes.error && <ErrorNotice message={listRes.error.message} />}
-
 
       <Card>
         <FilterBar
@@ -138,9 +161,13 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                 ) : (
                   <span key="n" className="text-slate-400">—</span>
                 ),
-                <Badge key="c" tone={r.category === "equipment" ? "purple" : r.category === "security" ? "blue" : r.category === "cleaning" ? "green" : "gray"}>
-                  {label(r.category)}
-                </Badge>,
+                // The category, and a small "Monthly" tag on an expense recorded from a monthly bill.
+                <span key="c" className="inline-flex flex-wrap items-center gap-1">
+                  <Badge tone={r.category === "equipment" ? "purple" : r.category === "security" ? "blue" : r.category === "cleaning" ? "green" : "gray"}>
+                    {label(r.category)}
+                  </Badge>
+                  {r.recurring_id && <Badge tone="orange">{t("Monthly")}</Badge>}
+                </span>,
                 // Remark: what it was for, with the note and the date under it.
                 <div key="t" className="min-w-0">
                   <p className="truncate text-slate-900">{r.title}</p>

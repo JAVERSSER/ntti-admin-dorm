@@ -150,7 +150,7 @@ export function MonthPicker({
             >
               <ChevronLeft className="size-4" />
             </button>
-            <span className="text-sm font-semibold tabular-nums text-slate-800">{year}</span>
+            <span className="text-sm font-semibold tabular-nums text-slate-800">{t.digits(year)}</span>
             <button
               type="button"
               onClick={() => setYear((y) => y + 1)}

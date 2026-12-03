@@ -26,7 +26,7 @@ export default async function UnconfirmedQrsPage({ searchParams }: PageProps<"/p
       <PageHeader
         title={t("Unconfirmed QRs")}
         back={{ href: "/payments", label: t("Payments") }}
-        description={t("Payment QRs that expired before anyone saw them paid. A student may have paid and closed the page: check them with ABA, and any paid one is recorded as a payment.")}
+        description={t("Payment QRs that expired before anyone saw them paid. A resident may have paid and closed the page: check them with ABA, and any paid one is recorded as a payment.")}
         actions={needsCheck.length > 0 && <CheckWithAbaButton variant="primary" tranIds={needsCheck.slice(0, 100).map((q) => q.tran_id)} label={t(needsCheck.length > 100 ? "Check 100 with ABA" : "Check all with ABA")} />}
       />
       {error && (
@@ -79,7 +79,7 @@ export default async function UnconfirmedQrsPage({ searchParams }: PageProps<"/p
                   <div key="c">
                     {q.last_checked_at ? <div>{t.date(formatDateTime(q.last_checked_at))}</div> : null}
                     <Badge tone={settled ? "gray" : q.last_checked_at ? "yellow" : "red"}>
-                      {t(settled ? "Checked: not paid" : q.last_checked_at ? "Check again" : "Never checked")}
+                      {t(settled ? "Checked: unpaid" : q.last_checked_at ? "Check again" : "Never checked")}
                     </Badge>
                   </div>,
                   <div key="a" className="flex justify-end">

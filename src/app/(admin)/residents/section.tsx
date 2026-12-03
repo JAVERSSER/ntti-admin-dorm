@@ -42,7 +42,7 @@ export async function ResidentsSection() {
   return (
     <>
       <SectionBar
-        description={t("The students living in the dorm. Add, edit, move out or delete a student here.")}
+        description={t("The residents living in the dormitory. Add, edit, move out or delete a resident here.")}
         actions={
           <>
             <ExportExcelButton />

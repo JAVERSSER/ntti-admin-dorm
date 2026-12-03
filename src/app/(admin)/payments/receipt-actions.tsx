@@ -38,7 +38,7 @@ export function ReceiptActions({ url, size = "sm" }: { url: string | null; size?
           }
         }}
       >
-        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {t(copied ? "Copied" : "Copy link for the student")}
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {t(copied ? "Copied" : "Copy link for the resident")}
       </button>
     </div>
   );

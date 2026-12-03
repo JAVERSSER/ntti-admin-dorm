@@ -45,7 +45,7 @@ export function SummarySkeleton({
                   <div key={j}>
                     <div className="flex h-4 items-center"><Bone className="h-2.5 w-16 bg-slate-100" /></div>
                     <div className="flex h-5 items-center"><Bone className="h-3.5 w-14 bg-slate-100" /></div>
-                    {/* Total due has a small "n × $fee" line under the amount (month cards only). */}
+                    {/* Expected has a small "n × $fee" line under the amount (month cards only). */}
                     {j === 0 && r > 0 && <div className="flex h-4 items-center"><Bone className="h-3 w-16 bg-slate-100/70" /></div>}
                   </div>
                 ))}
@@ -71,7 +71,7 @@ export function SummarySkeleton({
                 <tr key={r} className={cn(r === 0 && highlightFirst && "bg-blue-50/60")}>
                   {Array.from({ length: SUMMARY_COLUMNS }).map((_, i) => (
                     <td key={i} className="px-3 py-3">
-                      {/* Total due has a small "n × $fee" line under the amount. */}
+                      {/* Expected has a small "n × $fee" line under the amount. */}
                       <div className={`flex h-9 flex-col justify-center gap-1.5 ${i > 0 ? "items-end" : "items-start"}`}>
                         <Bone className={`h-4 ${i === 0 ? "w-24 bg-slate-200" : "w-14 bg-slate-100"}`} />
                         {i === 1 && <Bone className="h-3 w-16 bg-slate-100/70" />}

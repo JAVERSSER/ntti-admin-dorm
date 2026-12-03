@@ -74,7 +74,7 @@ export function RoomFormButton({ room, students = [] }: { room?: Room; students?
               label={t("Room head")}
               htmlFor={`${formId}-head`}
               error={fieldErrors.head_resident_id}
-              hint={students.length === 0 ? t("No students live in this room yet.") : t("Optional: the room phone is saved as their phone too")}
+              hint={students.length === 0 ? t("No residents live in this room yet.") : t("Optional: the room phone is saved as their phone too")}
             >
               <Select
                 id={`${formId}-head`}

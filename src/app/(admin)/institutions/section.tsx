@@ -47,7 +47,7 @@ export async function InstitutionsSection() {
             columns={[
               { label: t("Code"), sortable: true, width: "7rem", cellClassName: "font-mono font-semibold text-slate-900" },
               { label: t("Name"), sortable: true },
-              { label: t("Total students"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
+              { label: t("Total residents"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
               { label: t("Status"), sortable: true, width: "7rem" },
               { label: t("Actions"), width: "16rem", noClip: true, className: "text-right" },
             ]}

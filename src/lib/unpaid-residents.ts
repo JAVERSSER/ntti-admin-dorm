@@ -6,7 +6,7 @@ import { matchPayments, nameKey, type PayState, type SubmissionLite } from "@/li
 import { monthlyFee } from "@/lib/money";
 import type { DormResident } from "@/lib/types";
 
-/** Who counts as not paid: the same as the "Not paid" card on the Residents page (no payment, or rejected). */
+/** Who counts as not paid: the same as the "Unpaid" card on the Residents page (no payment, or rejected). */
 const NOT_PAID: PayState[] = ["unpaid", "rejected"];
 
 const same = (value: string | null, filter: string) => (value ?? "").trim().toLowerCase() === filter.trim().toLowerCase();
@@ -15,15 +15,16 @@ export interface UnpaidList {
   /** YYYY-MM */
   month: string;
   /** Not-paid residents, room by room (rooms in natural order), then by name. */
-  rows: (DormResident & { rejected: boolean })[];
+  rows: (DormResident & { rejected: boolean; state: PayState })[];
   fee: number | null;
 }
 
 /**
  * Residents who have not paid for a month, with the Residents page's month and filters
  * (month, room, school, grade, degree, major, q). Shared by the PDF and the Excel export.
+ * With `all`, every active resident is listed (paid or not), each with their pay state.
  */
-export async function loadUnpaid(sp: URLSearchParams): Promise<{ error: string } | UnpaidList> {
+export async function loadUnpaid(sp: URLSearchParams, opts: { all?: boolean } = {}): Promise<{ error: string } | UnpaidList> {
   const monthParam = sp.get("month") ?? "";
   const payMonth = await getPayMonth();
   const month = isPickableMonth(monthParam) ? monthParam : payMonth;
@@ -50,7 +51,7 @@ export async function loadUnpaid(sp: URLSearchParams): Promise<{ error: string }
 
   const rows = residentsRes.data
     .filter((r) => {
-      if (!NOT_PAID.includes(result.get(r.id)?.state ?? "unpaid")) return false;
+      if (!opts.all && !NOT_PAID.includes(result.get(r.id)?.state ?? "unpaid")) return false;
       if (room && r.room !== room) return false;
       if (school && !same(r.institution, school)) return false;
       if (grade && !same(r.grade, grade)) return false;
@@ -60,7 +61,10 @@ export async function loadUnpaid(sp: URLSearchParams): Promise<{ error: string }
       return true;
     })
     .sort((a, b) => a.room.localeCompare(b.room, "en", { numeric: true }) || a.full_name.localeCompare(b.full_name, "km"))
-    .map((r) => ({ ...r, rejected: result.get(r.id)?.state === "rejected" }));
+    .map((r) => {
+      const state = result.get(r.id)?.state ?? "unpaid";
+      return { ...r, state, rejected: state === "rejected" };
+    });
 
   return { month, rows, fee };
 }

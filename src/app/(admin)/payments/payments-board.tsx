@@ -146,7 +146,7 @@ export function PaymentsBoard({
       <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-6 sm:gap-3 lg:grid-cols-3">
         <StatCard label={t("Approved")} value={formatNumber(counts.approved)} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" hint={periodLabel} onClick={() => go({ status: "approved" })} selected={tab === "approved"} />
         <StatCard
-          label={t("Waiting review")}
+          label={t("Waiting for review")}
           value={formatNumber(counts.pending)}
           icon={<Clock className="h-5 w-5" />}
           accent="amber"
@@ -161,7 +161,7 @@ export function PaymentsBoard({
       {duplicates.people.length > 0 && (
         <div role="alert" className="mb-6 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800 dark:text-orange-300">
           <p className="font-semibold">
-            {t(duplicates.people.length === 1 ? "{n} student paid more than once for the same month" : "{n} students paid more than once for the same month", { n: duplicates.people.length })}
+            {t(duplicates.people.length === 1 ? "{n} resident paid more than once for the same month" : "{n} residents paid more than once for the same month", { n: duplicates.people.length })}
           </p>
           <p className="mt-0.5 text-xs">{t("Refund the extra payment, or tell them it counts for another month. Their cards are marked Paid twice.")}</p>
           <ul className="mt-2 flex flex-wrap gap-2 text-xs">

@@ -20,7 +20,7 @@ export const roomSchema = z.object({
   name: z.preprocess(trimmed, z.string().min(1, "Room name is required").max(40)),
   phone: phoneField(),
   // Only sent when editing a room; empty means no room head.
-  head_resident_id: z.preprocess(emptyToNull, z.uuid("Choose a student from the list").nullable()).optional(),
+  head_resident_id: z.preprocess(emptyToNull, z.uuid("Choose a resident from the list").nullable()).optional(),
 });
 
 const optionalText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable());
@@ -76,7 +76,11 @@ export const newAdminSchema = z.object({
   username: usernameField,
   email: z.email(),
   role: z.enum(["admin", "super_admin"]),
-  password: passwordField,
+  /** Optional: left blank, the account has no password until a super admin sets one with Edit. */
+  password: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    passwordField.optional(),
+  ),
 });
 
 /** Admin → Record cash payment: money a student paid by hand at the office. */
@@ -141,3 +145,6 @@ export const expenseSchema = z.object({
   payee_name: optionalText(120),
   note: optionalText(500),
 });
+
+/** A monthly bill: the expense fields that stay the same every month. */
+export const recurringExpenseSchema = expenseSchema.pick({ category: true, title: true, amount: true, payee_name: true, note: true });

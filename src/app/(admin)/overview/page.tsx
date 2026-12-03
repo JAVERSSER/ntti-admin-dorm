@@ -178,19 +178,19 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 label={t("Paid")}
                 count={s.paid}
-                hint={t("{amount} collected", { amount: formatUsd(s.collected) })}
+                hint={t("{amount} received", { amount: formatUsd(s.collected) })}
               />
               <PeopleBox
                 tone="amber"
                 icon={<Clock className="h-5 w-5" />}
-                label={t("Waiting review")}
+                label={t("Waiting for review")}
                 count={s.toReview}
                 hint={s.toReview ? t("Approve or reject these") : t("Nothing to review")}
               />
               <PeopleBox
                 tone="rose"
                 icon={<UserX className="h-5 w-5" />}
-                label={t("Not paid")}
+                label={t("Unpaid")}
                 count={s.unpaid}
                 hint={fee ? t("{amount} still owed", { amount: formatUsd(s.owed) }) : t("Set the monthly fee in Settings")}
               />
@@ -303,11 +303,11 @@ function RoomCard({ r, fee, href, t }: { r: RoomStats; fee: number | null; href:
           {fee && r.owed > 0 ? <p className="font-semibold text-rose-700 dark:text-rose-400">{t("{amount} still owed", { amount: formatUsd(r.owed) })}</p> : null}
           {shownNames.length > 0 && (
             <p className="line-clamp-2 text-slate-600 sm:line-clamp-none">
-              {t("Not paid")}: {shownNames.join(", ")}
+              {t("Unpaid")}: {shownNames.join(", ")}
               {r.unpaidNames.length > shownNames.length && ` ${t("+{n} more", { n: r.unpaidNames.length - shownNames.length })}`}
             </p>
           )}
-          {r.pending > 0 && <p className="text-amber-700 dark:text-amber-300">{t("{n} waiting review", { n: r.pending })}</p>}
+          {r.pending > 0 && <p className="text-amber-700 dark:text-amber-300">{t("{n} waiting for review", { n: r.pending })}</p>}
         </div>
       )}
     </Link>

@@ -9,12 +9,13 @@ export function dbErrorMessage(error: { code?: string; message?: string; details
   if (!error) return "Unknown error";
   switch (error.code) {
     case "23505":
-      if (error.message?.includes("institutions_code_key")) return "An institution with this code already exists.";
-      if (error.message?.includes("institutions_name_key")) return "An institution with this name already exists.";
+      if (error.message?.includes("institutions_code_key")) return "A school with this code already exists.";
+      if (error.message?.includes("institutions_name_key")) return "A school with this name already exists.";
       if (error.message?.includes("rooms_name_key")) return "A room with this name already exists.";
       if (error.message?.includes("admins_username_key")) return "This username is already taken.";
       if (error.message?.includes("admins_email_key")) return "This email is already used by another administrator.";
       if (error.message?.includes("grades_name_key")) return "A grade with this name already exists.";
+      if (error.message?.includes("dorm_expenses_recurring_month_key")) return "This monthly bill is already recorded for that month.";
       return error.message ?? "Duplicate record.";
     case "23503":
       return "This record is referenced by other data and cannot be removed.";

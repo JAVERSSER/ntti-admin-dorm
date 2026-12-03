@@ -103,7 +103,7 @@ export function RecordCashButton({ options, variant = "secondary", className }: 
                 </p>
               </div>
             </div>
-            <p className="text-sm text-slate-600">{t("Give the student their receipt: download it to print or send, or copy the link and send it to them.")}</p>
+            <p className="text-sm text-slate-600">{t("Give the resident their receipt: download it to print or send, or copy the link and send it to them.")}</p>
             <ReceiptActions url={done.receiptUrl} size="md" />
           </div>
         ) : (
@@ -127,7 +127,7 @@ export function RecordCashButton({ options, variant = "secondary", className }: 
                   aria-checked={method === m.value}
                   onClick={() => setMethod(m.value)}
                   className={cn(
-                    "rounded-lg border px-3 py-2 text-sm font-medium transition",
+                    "min-h-10 rounded-lg border px-1.5 py-2 text-sm font-medium leading-tight transition sm:px-3",
                     method === m.value ? "border-blue-500 bg-blue-50 text-blue-700 dark:text-blue-300" : "border-slate-300 text-slate-700 hover:bg-slate-50",
                   )}
                 >
@@ -177,7 +177,7 @@ export function RecordCashButton({ options, variant = "secondary", className }: 
                 ))}
               </Select>
             </Field>
-            <Field label={t("Student name")} htmlFor={`${formId}-name`} required error={fieldErrors.student_name}>
+            <Field label={t("Resident name")} htmlFor={`${formId}-name`} required error={fieldErrors.student_name}>
               <StudentNameSelect key={room} id={`${formId}-name`} names={roomResidents.map((r) => r.name)} roomChosen={!!room} invalid={!!fieldErrors.student_name} onChange={onName} />
             </Field>
             <Field label={t("Grade")} htmlFor={`${formId}-grade`} required error={fieldErrors.grade}>

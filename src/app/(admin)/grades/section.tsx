@@ -36,7 +36,7 @@ export async function GradesSection() {
             columns={[
               { label: t("Order"), sortable: true, width: "5rem", noClip: true },
               { label: t("Grade"), sortable: true, title: true, cellClassName: "font-semibold text-slate-900" },
-              { label: t("Total students"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
+              { label: t("Total residents"), sortable: true, width: "10rem", noClip: true, className: "text-center", cellClassName: "font-semibold tabular-nums text-slate-900" },
               { label: t("Status"), sortable: true, width: "7rem" },
               { label: t("Actions"), width: "12rem", noClip: true, className: "text-right" },
             ]}

@@ -1,20 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { nameKey } from "@/lib/match";
 import type { DormResident } from "@/lib/types";
 
-/** Header text of the official list (បញ្ជីរាយនាមនិស្សិតស្នាក់នៅ). Edit here if the wording changes. */
+/** Header text of the official list (បញ្ជីរាយនាមអ្នកស្នាក់នៅ). Edit here if the wording changes. */
 const HEADER = {
   kingdom: "ព្រះរាជាណាចក្រកម្ពុជា",
   motto: "ជាតិ សាសនា ព្រះមហាក្សត្រ",
   institute: "វិទ្យាស្ថានជាតិបណ្តុះបណ្តាលបច្ចេកទេស",
   office: "ផ្នែករដ្ឋបាល និងហិរញ្ញវត្ថុ",
-  title: "បញ្ជីរាយនាមនិស្សិតស្នាក់នៅ",
+  title: "បញ្ជីរាយនាមអ្នកស្នាក់នៅ",
   yearPrefix: "ឆ្នាំសិក្សាថ្មី",
   room: "បន្ទប់លេខ",
-  cols: ["ល.រ", "ឈ្មោះនិស្សិត", "លេខទូរស័ព្ទ", "សាលារៀន", "ឆ្នាំសិក្សា"],
+  cols: ["ល.រ", "ឈ្មោះអ្នកស្នាក់នៅ", "លេខទូរស័ព្ទ", "សាលារៀន", "ឆ្នាំសិក្សា"],
 };
 
 const KM_DIGITS = "០១២៣៤៥៦៧៨៩";
@@ -51,6 +52,8 @@ const same = (value: string | null, filter: string) => (value ?? "").trim().toLo
 export async function GET(req: NextRequest) {
   if (!(await getCurrentAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // The pages are always Khmer (HEADER, official layout); the toolbar above them follows the admin's language.
+  const t = await getT();
   const sp = req.nextUrl.searchParams;
   const room = sp.get("room") ?? "";
   const school = sp.get("school") ?? "";
@@ -177,11 +180,11 @@ ${body}
 </head>
 <body>
 <div class="toolbar">
-  <label>Academic year <input id="year" type="number" min="2000" max="2100" value="${year}"></label>
-  <button type="button" onclick="window.print()">Print / Save as PDF</button>
-  <span class="hint">${rooms.length} room(s) · ${total} resident(s) · In the print dialog choose “Save as PDF”, paper A4, margins “Default”.</span>
+  <label>${esc(t("Academic year"))} <input id="year" type="number" min="2000" max="2100" value="${year}"></label>
+  <button type="button" onclick="window.print()">${esc(t("Print / Save as PDF"))}</button>
+  <span class="hint">${esc(t("{rooms} room(s) · {total} resident(s) · In the print dialog choose “Save as PDF”, paper A4, margins “Default”.", { rooms: rooms.length, total }))}</span>
 </div>
-${pages || `<div class="empty">No residents match these filters.</div>`}
+${pages || `<div class="empty">${esc(t("No residents match these filters."))}</div>`}
 <script>
   (function () {
     var d = "${KM_DIGITS}";

@@ -151,7 +151,7 @@ export function DefaultScheduleForm({
       <div className="flex flex-wrap items-center gap-2">
         <CalendarClock className="h-4 w-4 text-slate-500" />
         <p className="font-semibold text-slate-900">{t("Default schedule")}</p>
-        <p className="w-full text-xs text-slate-500">{t("Set it once: every month follows it. For a student who pays late, use Late payments.")}</p>
+        <p className="w-full text-xs text-slate-500">{t("Set it once: every month follows it. For a resident who pays late, use Late payments.")}</p>
       </div>
 
       {!saved && !builtIn && (
@@ -172,7 +172,7 @@ export function DefaultScheduleForm({
       )}
 
       <Field
-        label={t("Students can still pay after the month ends")}
+        label={t("Residents can still pay after the month ends")}
         htmlFor="def-grace"
         hint={t("Each month is its calendar month. Example: {month} can be paid from {opens} to {closes}.", {
           month: t.date(monthName(example.month)),
@@ -190,15 +190,15 @@ export function DefaultScheduleForm({
       </Field>
 
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-sm font-medium text-slate-700">{t("Can students also pay next month early?")}</legend>
+        <legend className="mb-1.5 text-sm font-medium text-slate-700">{t("Can residents also pay next month early?")}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          {choice(!payAhead, t("No, only this month"), t("Students pay one month at a time."), () => setPayAhead(false))}
-          {choice(payAhead, t("Yes, this month and next month"), t("Each month opens one month early, so students can pay both at the same time."), () => setPayAhead(true))}
+          {choice(!payAhead, t("No, only this month"), t("Residents pay one month at a time."), () => setPayAhead(false))}
+          {choice(payAhead, t("Yes, this month and next month"), t("Each month opens one month early, so residents can pay both at the same time."), () => setPayAhead(true))}
         </div>
       </fieldset>
 
       <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-600/15 dark:text-blue-300">
-        <p className="font-semibold">{t("What students will see")}</p>
+        <p className="font-semibold">{t("What residents will see")}</p>
         <p className="mt-0.5">
           {payable.length
             ? t("Today ({date}): can pay {months}.", { date: t.date(formatDate(today)), months: payable.map((m) => t.date(monthName(m))).join(", ") })
@@ -320,8 +320,8 @@ export function NewAdminButton() {
               <option value="super_admin">{t("Super administrator (can manage admins)")}</option>
             </Select>
           </Field>
-          <Field label={t("Password")} htmlFor="na-pw" required error={fieldErrors.password} hint={t("At least 12 characters. Click Generate for a strong one, then send it to them.")}>
-            <PasswordInput id="na-pw" required />
+          <Field label={t("Password")} htmlFor="na-pw" error={fieldErrors.password} hint={t("Optional. At least 12 characters; click Generate for a strong one. Leave blank to set it later with Edit.")}>
+            <PasswordInput id="na-pw" />
           </Field>
         </form>
       </Modal>

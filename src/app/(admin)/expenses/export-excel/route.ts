@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { ExcelJS, xlsxResponse } from "@/lib/xlsx";
@@ -11,7 +12,7 @@ import type { DormExpense } from "@/lib/types";
 export const runtime = "nodejs";
 
 /**
- * Download every expense as an Excel workbook: a "Monthly summary" sheet (collected, spent, remaining),
+ * Download every expense as an Excel workbook: a "Monthly summary" sheet (received, expenses, balance),
  * a "Total" sheet (month × category), then one sheet per month (oldest first).
  */
 export async function GET() {
@@ -31,9 +32,11 @@ export async function GET() {
   const failed = error ?? paymentsRes.error ?? residentsRes.error;
   if (failed) return NextResponse.json({ error: failed.message }, { status: 500 });
 
+  // In the admin's language (Khmer or English), like the pages.
+  const t = await getT();
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
-  addMonthlySummarySheet(wb, data, paymentsRes.data, residentsRes.data, fee);
-  addExpenseSheets(wb, data);
+  addMonthlySummarySheet(wb, data, paymentsRes.data, residentsRes.data, fee, t);
+  addExpenseSheets(wb, data, t);
   return xlsxResponse(wb, "expenses-all-months.xlsx");
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { RESIDENT_COLUMNS, RESIDENT_COLUMN_HELP } from "@/lib/resident-csv";
 import { ExcelJS, addTable, styleHeader, xlsxResponse } from "@/lib/xlsx";
@@ -30,36 +31,38 @@ export async function GET() {
   const rooms = (roomsRes.data ?? []).map((r) => r.name as string);
   const pick = (list: string[], i: number, fallback: string) => list[i] ?? list[0] ?? fallback;
 
+  const t = await getT();
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
 
+  // The "Students" sheet keeps its English name and column names: Upload looks for them exactly.
   const students = addTable(
     wb,
     "Students",
     RESIDENT_COLUMNS.map((c, i) => ({ header: c, width: WIDTHS[i] })),
     [
       [pick(rooms, 0, "A101"), "សុខ ដារា", "012 345 678", pick(degrees, 0, "Bachelor's degree"), pick(majors, 0, "Information Technology"), pick(grades, 0, "Year 1"), "NTTI", ""],
-      [pick(rooms, 1, "A102"), "Chan Sophea", "", pick(degrees, 1, "Bachelor's degree"), pick(majors, 1, "Accounting"), pick(grades, 1, "Year 2"), "NTTI", "Example row: replace with your students"],
+      [pick(rooms, 1, "A102"), "Chan Sophea", "", pick(degrees, 1, "Bachelor's degree"), pick(majors, 1, "Accounting"), pick(grades, 1, "Year 2"), "NTTI", t("Example row: replace with your residents")],
     ],
   );
   // Keep what people type as text (e.g. room "001" stays "001", not 1).
   students.columns.forEach((col) => (col.numFmt = "@"));
   students.autoFilter = undefined;
 
-  const help = wb.addWorksheet("How to fill");
-  help.columns = [{ header: "Column", width: 16 }, { header: "Required", width: 11 }, { header: "What to write", width: 48 }];
+  const help = wb.addWorksheet(t("How to fill"));
+  help.columns = [{ header: t("Column"), width: 16 }, { header: t("Required"), width: 11 }, { header: t("What to write"), width: 48 }];
   styleHeader(help.getRow(1));
   for (const c of RESIDENT_COLUMNS) {
-    help.addRow([c, RESIDENT_COLUMN_HELP[c].required ? "Yes" : "No", RESIDENT_COLUMN_HELP[c].help]);
+    help.addRow([c, t(RESIDENT_COLUMN_HELP[c].required ? "Yes" : "No"), t(RESIDENT_COLUMN_HELP[c].help)]);
   }
   help.addRow([]);
   for (const rule of [
-    "Fill the Students sheet: one student per row, under the first row.",
+    "Fill the Students sheet: one resident per row, under the first row.",
     "Do not add, remove, rename or move any column. The upload is rejected if the columns change.",
-    "Replace the two example rows with your real students.",
+    "Replace the two example rows with your real residents.",
     "Upload this .xlsx file directly, or save it as CSV UTF-8 and upload that.",
   ]) {
-    help.addRow([`• ${rule}`]);
+    help.addRow([`• ${t(rule)}`]);
   }
 
   return xlsxResponse(wb, "residents-sample.xlsx");

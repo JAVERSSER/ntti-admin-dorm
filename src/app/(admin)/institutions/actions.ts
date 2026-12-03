@@ -22,7 +22,7 @@ export async function saveInstitution(id: string | null, formData: FormData): Pr
       : await supabase.from("institutions").insert(input);
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/setup");
-    return { ok: true, message: id ? "Institution updated." : "Institution added." };
+    return { ok: true, message: id ? "School updated." : "School added." };
   });
 }
 
@@ -33,7 +33,7 @@ export async function setInstitutionActive(id: string, active: boolean): Promise
     const { error } = await supabase.from("institutions").update({ is_active: active }).eq("id", z.uuid().parse(id));
     if (error) return { ok: false, error: dbErrorMessage(error) };
     revalidatePath("/setup");
-    return { ok: true, message: active ? "Institution activated." : "Institution deactivated." };
+    return { ok: true, message: active ? "School activated." : "School deactivated." };
   });
 }
 

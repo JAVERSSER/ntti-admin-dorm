@@ -44,7 +44,7 @@ export async function savePaymentDefault(formData: FormData): Promise<ActionResu
       const payAhead = formData.get("payAhead") === "1";
       const note = String(formData.get("note") ?? "").trim().replace(/\s+/g, " ");
       if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > GRACE_MAX) {
-        return { ok: false, error: "Choose how many extra days students have to pay.", fieldErrors: { graceDays: [`Choose from 0 to ${GRACE_MAX} days.`] } };
+        return { ok: false, error: "Choose how many extra days residents have to pay.", fieldErrors: { graceDays: [(await getT())("Choose from 0 to {n} days.", { n: GRACE_MAX })] } };
       }
       if (note.length > NOTE_MAX) return { ok: false, error: "The note is too long.", fieldErrors: { note: ["At most 300 characters."] } };
       value = { ...ruleFromSimple({ graceDays, payAhead }), note: note || null };
@@ -117,7 +117,7 @@ export async function createAdmin(formData: FormData): Promise<ActionResult> {
     const service = createServiceClient();
     const { data, error } = await service.auth.admin.createUser({
       email: input.email,
-      password: input.password,
+      ...(input.password ? { password: input.password } : {}),
       email_confirm: true,
     });
     if (error || !data.user) return { ok: false, error: error?.message ?? "Could not create user" };
@@ -136,7 +136,13 @@ export async function createAdmin(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: dbErrorMessage(insErr) };
     }
     revalidatePath("/settings");
-    return { ok: true, message: (await getT())("Administrator {name} created. Share the password securely.", { name: input.username }) };
+    const t = await getT();
+    return {
+      ok: true,
+      message: input.password
+        ? t("Administrator {name} created. Share the password securely.", { name: input.username })
+        : t("Administrator {name} created without a password. Set one with Edit before they can sign in.", { name: input.username }),
+    };
   });
 }
 

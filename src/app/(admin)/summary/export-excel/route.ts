@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { ExcelJS, xlsxResponse } from "@/lib/xlsx";
@@ -42,13 +43,15 @@ export async function GET(request: NextRequest) {
   const years = new Set([...expensesRes.data, ...paymentsRes.data].map((r) => r.for_month.slice(0, 4)));
   const year = param === "all" || years.has(param) ? param : (await getPayMonth()).slice(0, 4);
 
+  // In the admin's language (Khmer or English), like the page.
+  const t = await getT();
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
   if (year === "all") {
-    addYearlySummarySheet(wb, expensesRes.data, paymentsRes.data, residentsRes.data, fee);
-    addMonthlySummarySheet(wb, expensesRes.data, paymentsRes.data, residentsRes.data, fee);
+    addYearlySummarySheet(wb, expensesRes.data, paymentsRes.data, residentsRes.data, fee, t);
+    addMonthlySummarySheet(wb, expensesRes.data, paymentsRes.data, residentsRes.data, fee, t);
     return xlsxResponse(wb, "monthly-summary-all-years.xlsx");
   }
-  addMonthlySummarySheet(wb, expensesRes.data, paymentsRes.data, residentsRes.data, fee, { name: `Monthly summary ${year}`, year });
+  addMonthlySummarySheet(wb, expensesRes.data, paymentsRes.data, residentsRes.data, fee, t, { name: t("Monthly summary {year}", { year: t.digits(year) }), year });
   return xlsxResponse(wb, `monthly-summary-${year}.xlsx`);
 }

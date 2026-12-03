@@ -4,7 +4,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { THEME_COLORS, THEME_SCRIPT } from "@/i18n/core";
 import { LEGACY_POLYFILLS } from "@/lib/legacy-polyfills";
 import { I18nProvider } from "@/i18n/client";
-import { getLang, getTheme } from "@/i18n/server";
+import { getLang, getT, getTheme } from "@/i18n/server";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -12,12 +12,16 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 // Khmer letters: Geist has none, so the browser falls through to this font for them.
 const khmer = Kantumruy_Pro({ variable: "--font-khmer", subsets: ["khmer"], display: "swap" });
 
-export const metadata: Metadata = {
-  title: "Dormitory Admin",
-  description: "Dormitory payment management for administrators.",
-  robots: { index: false, follow: false },
-  icons: { icon: "/logo.png" },
-};
+// Tab title in the admin's language (the layout already reads the language and theme cookies).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Dormitory Admin"),
+    description: t("Dormitory payment management for administrators."),
+    robots: { index: false, follow: false },
+    icons: { icon: "/logo.png" },
+  };
+}
 
 // Same phone setup as the user app: fit the screen width, browser bar in the header colour.
 export async function generateViewport(): Promise<Viewport> {
@@ -26,6 +30,8 @@ export async function generateViewport(): Promise<Viewport> {
     themeColor: THEME_COLORS[await getTheme()],
     width: "device-width",
     initialScale: 1,
+    // Android Chrome: the on-screen keyboard shrinks the page, so a pop-up's Save button stays above it.
+    interactiveWidget: "resizes-content",
   };
 }
 

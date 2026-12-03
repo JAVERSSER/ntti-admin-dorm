@@ -2,7 +2,7 @@ import { matchPayments, nameKey, type PayState, type SubmissionLite } from "@/li
 import { paidAmount } from "@/lib/money";
 import type { DormExpense, DormResident } from "@/lib/types";
 
-/** Who counts as not paid: the same as the Residents page and "Export not paid" (no payment, or rejected). */
+/** Who counts as not paid: the same as the Residents page and "Export unpaid" (no payment, or rejected). */
 const NOT_PAID: PayState[] = ["unpaid", "rejected"];
 
 export type SummaryPayment = SubmissionLite & { for_month: string };
@@ -13,7 +13,7 @@ export interface MonthSummary {
   month: string;
   /** Residents living there that month (today's active residents added by then). */
   residents: number;
-  /** residents × monthly fee (0 when the fee is not set), like "Total due" on the Residents page. */
+  /** residents × monthly fee (0 when the fee is not set), shown as "Expected" on the Monthly summary page. */
   due: number;
   /** Students with an approved payment that month, each counted once (by name). */
   paidCount: number;
@@ -29,7 +29,7 @@ export interface MonthSummary {
 const ymInPhnomPenh = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Phnom_Penh" }).format(new Date(iso)).slice(0, 7);
 
 /**
- * Residents, total due, students paid, students not paid, collected, still owed, spent and remaining for each month that has
+ * Residents, expected, paid students, unpaid students, received, unpaid amount, expenses and balance for each month that has
  * payments or expenses, newest first, plus the all-months total.
  *
  * Not paid uses today's active residents (the app keeps no move-out history), and leaves a

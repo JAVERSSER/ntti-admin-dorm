@@ -6,6 +6,7 @@ import { assertAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
 import { roomSchema } from "@/lib/validation";
+import { getT } from "@/i18n/server";
 import type { ActionResult } from "@/lib/types";
 
 export async function saveRoom(id: string | null, formData: FormData): Promise<ActionResult> {
@@ -31,7 +32,10 @@ export async function saveRoom(id: string | null, formData: FormData): Promise<A
         .update({ phone: input.phone ?? null })
         .eq("id", headId)
         .select("id");
-      if (headError) return { ok: false, error: `Room saved, but the room head's phone was not updated: ${dbErrorMessage(headError)}` };
+      if (headError) {
+        const t = await getT();
+        return { ok: false, error: t("Room saved, but the room head's phone was not updated: {error}", { error: t(dbErrorMessage(headError)) }) };
+      }
       if (!head?.length) return { ok: false, error: "Room saved, but the room head was not found in Residents." };
     }
     revalidatePath("/residents");

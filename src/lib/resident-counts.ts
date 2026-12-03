@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type ResidentField = "room" | "degree" | "major" | "grade" | "institution";
 
 /**
- * Current (active) residents per value of one resident field, for the "Total students" column on Setup.
+ * Current (active) residents per value of one resident field, for the "Total residents" column on Setup.
  * Values are matched without regard to case or surrounding spaces; read the result with `count(name)`.
  */
 export async function residentCounts(supabase: SupabaseClient, field: ResidentField) {

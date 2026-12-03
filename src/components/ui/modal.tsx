@@ -165,7 +165,7 @@ export function Modal({
           size === "xl" && "max-w-4xl",
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <div className="modal-head flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900">{title}</h2>
             {description && <div className="mt-1 text-sm text-slate-500">{description}</div>}
@@ -175,7 +175,7 @@ export function Modal({
           </button>
         </div>
         {children && <div className="modal-body px-5 py-4">{children}</div>}
-        {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
+        {footer && <div className="modal-foot flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,

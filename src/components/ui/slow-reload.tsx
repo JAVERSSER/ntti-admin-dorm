@@ -136,7 +136,7 @@ function StuckNotice({ url }: { url?: string }) {
         onClick={() => (url ? window.location.assign(url) : window.location.reload())}
         className="rounded-md bg-white/15 px-3 py-1 font-medium hover:bg-white/25"
       >
-        {t("Reload")}
+        {t("Refresh")}
       </button>
     </div>
   );

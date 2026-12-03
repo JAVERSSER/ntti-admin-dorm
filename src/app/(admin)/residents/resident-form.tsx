@@ -67,7 +67,7 @@ export function ResidentFormButton({ resident, options }: { resident?: DormResid
             run(resident?.id ?? null, new FormData(e.currentTarget));
           }}
         >
-          <Field label={t("Full name")} htmlFor={`${formId}-name`} required error={fieldErrors.full_name} hint={t("Same spelling the student types on the payment form")}>
+          <Field label={t("Full name")} htmlFor={`${formId}-name`} required error={fieldErrors.full_name} hint={t("Same spelling the resident types on the payment form")}>
             <WrapInput id={`${formId}-name`} name="full_name" defaultValue={resident?.full_name} maxLength={120} required autoFocus />
           </Field>
           <Field label={t("Phone")} htmlFor={`${formId}-phone`} error={fieldErrors.phone} hint={t("Optional, e.g. 012 345 678")}>

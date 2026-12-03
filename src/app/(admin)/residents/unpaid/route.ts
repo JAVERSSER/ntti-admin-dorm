@@ -1,21 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { todayLocal } from "@/lib/format";
 import { loadUnpaid } from "@/lib/unpaid-residents";
 
 /** Text of the list. Edit here if the wording changes. */
 const TEXT = {
-  title: "បញ្ជីរាយនាមនិស្សិតមិនទាន់បង់ថ្លៃស្នាក់នៅ",
+  title: "បញ្ជីរាយនាមអ្នកស្នាក់នៅមិនទាន់បង់ថ្លៃអន្តេវាសិកដ្ឋាន",
   month: "ប្រចាំខែ",
   year: "ឆ្នាំ",
-  cols: ["ល.រ", "ឈ្មោះនិស្សិត", "សាលារៀន", "ស្ថានភាព"],
+  cols: ["ល.រ", "ឈ្មោះអ្នកស្នាក់នៅ", "សាលារៀន", "ស្ថានភាព"],
   room: "បន្ទប់",
   unpaid: "មិនទាន់បង់",
   rejected: "បង់ខុស / ត្រូវបដិសេធ",
   total: "សរុប",
   people: "នាក់",
   printed: "កាលបរិច្ឆេទ",
-  allPaid: "និស្សិតទាំងអស់បានបង់ប្រាក់រួចហើយ",
+  allPaid: "អ្នកស្នាក់នៅទាំងអស់បានបង់ប្រាក់រួចហើយ",
 };
 
 /** How many rooms go on one A4 page. */
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest) {
   const list = await loadUnpaid(req.nextUrl.searchParams);
   if ("error" in list) return NextResponse.json({ error: list.error }, { status: 500 });
   const { month, rows } = list;
+  // The pages are always Khmer (TEXT); the toolbar above them follows the admin's language.
+  const t = await getT();
 
   const [y, m] = month.split("-").map(Number);
   const monthLabel = `${TEXT.month}${KM_MONTHS[m - 1]} ${TEXT.year}${km(y)}`;
@@ -169,9 +172,9 @@ ${people
 </head>
 <body>
 <div class="toolbar">
-  <textarea id="note" placeholder="Note for residents (optional), e.g. សូមបង់ប្រាក់មុនថ្ងៃទី១០"></textarea>
-  <button type="button" onclick="window.print()">Save as PDF</button>
-  <span class="hint">${rows.length} resident(s) not paid · In the print dialog choose “Save as PDF”, paper A4, margins “Default”. Then send the PDF to the Telegram group.</span>
+  <textarea id="note" placeholder="${esc(t("Note for residents (optional), e.g. {example}", { example: "សូមបង់ប្រាក់មុនថ្ងៃទី១០" }))}"></textarea>
+  <button type="button" onclick="window.print()">${esc(t("Save as PDF"))}</button>
+  <span class="hint">${esc(t("{n} resident(s) unpaid · In the print dialog choose “Save as PDF”, paper A4, margins “Default”. Then send the PDF to the Telegram group.", { n: rows.length }))}</span>
 </div>
 ${pagesHtml}
 <script>

@@ -18,7 +18,7 @@ export function residentColumnsOf(table: string[][]): readonly ResidentColumn[] 
 /** What each column means, shown in the Upload dialog. */
 export const RESIDENT_COLUMN_HELP: Record<ResidentColumn, { required: boolean; help: string }> = {
   room: { required: true, help: "Room name, e.g. A101" },
-  full_name: { required: true, help: "Student's full name" },
+  full_name: { required: true, help: "Resident's full name" },
   phone: { required: false, help: "Phone number, e.g. 012 345 678" },
   degree: { required: false, help: "e.g. Bachelor's degree" },
   major: { required: false, help: "e.g. Information Technology" },
@@ -75,7 +75,7 @@ export function checkResidentTable(table: string[][], t: Translate): string | nu
 /** Row count and width, once the header is known to be right. */
 function checkRows(table: string[][], columns: readonly ResidentColumn[], t: Translate): string | null {
   const rows = table.slice(1);
-  if (rows.length === 0) return t("Rejected: the file has no students. Add one student per row under the first row.");
+  if (rows.length === 0) return t("Rejected: the file has no residents. Add one resident per row under the first row.");
   if (rows.length > MAX_RESIDENT_ROWS) return t("Rejected: too many rows (max {n}).", { n: MAX_RESIDENT_ROWS.toLocaleString("en-US") });
 
   const tooWide = rows.map((r, i) => (trimEnd(r).length > columns.length ? i + 2 : 0)).filter(Boolean);

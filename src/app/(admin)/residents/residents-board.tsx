@@ -21,9 +21,9 @@ import { useT } from "@/i18n/client";
 
 const STATES: Record<PayState, { label: string; tone: "green" | "yellow" | "red" | "gray" }> = {
   paid: { label: "Paid", tone: "green" },
-  pending: { label: "Waiting review", tone: "yellow" },
+  pending: { label: "Waiting for review", tone: "yellow" },
   rejected: { label: "Rejected", tone: "red" },
-  unpaid: { label: "Not paid", tone: "gray" },
+  unpaid: { label: "Unpaid", tone: "gray" },
 };
 
 /**
@@ -32,11 +32,11 @@ const STATES: Record<PayState, { label: string; tone: "green" | "yellow" | "red"
  */
 const PAY_FILTERS = [
   { value: "paid", label: "Paid" },
-  { value: "pending", label: "Pending" },
-  { value: "notpaid", label: "Not paid" },
+  { value: "pending", label: "Waiting for review" },
+  { value: "notpaid", label: "Unpaid" },
   { value: "rejected", label: "Rejected" },
-  // Not a tab: Not paid + Rejected together, used by the Overview page's "Not paid" links.
-  { value: "owing", label: "Not paid" },
+  // Not a tab: Not paid + Rejected together, used by the Overview page's "Unpaid" links.
+  { value: "owing", label: "Unpaid" },
 ] as const;
 type PayFilter = (typeof PAY_FILTERS)[number]["value"] | "";
 
@@ -112,7 +112,7 @@ export function ResidentsBoard({
   const choosePay = (next: PayFilter) => chooseView(next);
 
   const onList = !showMoved;
-  // Overview's "Not paid" link uses "owing" (no payment or rejected); older links may say "notpaid".
+  // Overview's "Unpaid" link uses "owing" (no payment or rejected); older links may say "notpaid".
   const notPaidOn = onList && (pay === "owing" || pay === "notpaid");
   const paidOn = onList && pay === "paid";
   // Desktop only (1024px and up): on phones and tablets the search box gets the whole row.
@@ -133,7 +133,7 @@ export function ResidentsBoard({
         onClick={() => choosePay(notPaidOn ? "" : "owing")}
         className={cn(toggle, notPaidOn ? "border-red-500 bg-red-50 text-red-700 dark:text-red-400" : "border-slate-300 bg-surface text-slate-700 hover:bg-slate-50")}
       >
-        <UserX className="h-4 w-4" /> {t("Not paid")}
+        <UserX className="h-4 w-4" /> {t("Unpaid")}
       </button>
     </>
   );
@@ -168,7 +168,7 @@ export function ResidentsBoard({
               { label: t("Degree / Major / Grade"), sortable: true },
               { label: t("School"), sortable: true, width: "7rem" },
               { label: t("Created date"), sortable: true, width: "8.5rem" },
-              { label: `${periodLabel} · ${t("Paid / Remaining")}`, sortable: true, width: "10rem", className: "text-right", cellClassName: "text-right tabular-nums" },
+              { label: `${periodLabel} · ${t("Paid / Unpaid")}`, sortable: true, width: "10rem", className: "text-right", cellClassName: "text-right tabular-nums" },
               // Three 2rem icon buttons + 2 gaps + cell padding = 8.5rem.
               { label: t("Actions"), width: "8.5rem", noClip: true, className: "text-right" },
             ]}
@@ -236,14 +236,14 @@ export function ResidentActions({ r, formOptions }: { r: DormResident; formOptio
             t(
               r.is_active
                 ? "They will no longer be counted as unpaid. Past payments are kept."
-                : "They will be counted in the monthly paid / not paid list again.",
+                : "They will be counted in the monthly paid / unpaid list again.",
             )
           }
-          confirmLabel={t(r.is_active ? "Moved out" : "Move back in")}
+          confirmLabel={t(r.is_active ? "Move out" : "Move back in")}
           confirmVariant={r.is_active ? "danger" : "primary"}
           variant="ghost"
           size="icon"
-          label={t(r.is_active ? "Moved out" : "Move in")}
+          label={t(r.is_active ? "Move out" : "Move back in")}
         >
           {r.is_active ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
         </ConfirmAction>
