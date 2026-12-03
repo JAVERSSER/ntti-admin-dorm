@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
+import { retryingFetch } from "./retry-fetch";
 
 /**
  * Service-role client. BYPASSES RLS — server-only.
@@ -15,5 +16,6 @@ export function createServiceClient() {
   if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
   return createClient(publicEnv.supabaseUrl(), key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: retryingFetch },
   });
 }

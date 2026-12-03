@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
 import { isAuthCookie, sessionExpiresAt } from "@/lib/session";
+import { retryingFetch } from "./retry-fetch";
 
 const PUBLIC_PATHS = ["/login"];
 
@@ -16,6 +17,7 @@ export async function updateSession(request: NextRequest) {
     publicEnv.supabaseUrl(),
     publicEnv.supabasePublishableKey(),
     {
+      global: { fetch: retryingFetch },
       cookies: {
         getAll() {
           return request.cookies.getAll();

@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
+import { retryingFetch } from "./retry-fetch";
 
 /**
  * Per-request Supabase client acting AS the signed-in admin.
@@ -10,6 +11,7 @@ import { publicEnv } from "@/lib/env";
 export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient(publicEnv.supabaseUrl(), publicEnv.supabasePublishableKey(), {
+    global: { fetch: retryingFetch },
     cookies: {
       getAll() {
         return cookieStore.getAll();
