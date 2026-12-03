@@ -8,7 +8,7 @@ import { dbErrorMessage, formToObject, runAction } from "@/lib/actions";
 import { residentSchema } from "@/lib/validation";
 import { parseCsv } from "@/lib/csv";
 import { readFirstSheet } from "@/lib/xlsx";
-import { checkResidentTable, residentColumnsOf, unguardCell } from "@/lib/resident-csv";
+import { RESIDENT_COLUMNS, checkResidentTable, otherFileError, unguardCell } from "@/lib/resident-csv";
 import type { ActionResult } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { syncResidentLists } from "@/lib/resident-lists";
@@ -95,10 +95,11 @@ export async function importResidents(formData: FormData): Promise<ActionResult>
     const layoutError = checkResidentTable(table, t);
     if (layoutError) {
       // The sample's "Students" sheet was deleted or renamed: say so instead of listing columns.
-      const missingSheet = isXlsx && (table as { found?: boolean }).found === false;
+      // (A different file altogether, such as another export, gets the "wrong file" message instead.)
+      const missingSheet = isXlsx && (table as { found?: boolean }).found === false && !otherFileError(table, t);
       return { ok: false, error: missingSheet ? t("Rejected: the “Students” sheet is missing. Put your residents in the “Students” sheet of the sample file (don't delete or rename it), then upload again.") : layoutError };
     }
-    const columns = residentColumnsOf(table);
+    const columns = RESIDENT_COLUMNS;
 
     const parsed: z.infer<typeof residentSchema>[] = [];
     const problems: string[] = [];

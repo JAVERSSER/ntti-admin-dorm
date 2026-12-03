@@ -973,6 +973,16 @@ export const km: Record<string, string> = {
 
   // Residents: upload file checks
   "Rejected: the file is empty.": "បានបដិសេធ៖ ឯកសារទទេ។",
+  "The example rows are residents already in the system. Keep them as they are, or replace them with other residents.":
+    "ជួរដេកឧទាហរណ៍គឺជាអ្នកស្នាក់នៅដែលមានក្នុងប្រព័ន្ធរួចហើយ។ អាចទុកដដែល ឬជំនួសដោយអ្នកស្នាក់នៅផ្សេងទៀត។",
+  "Rejected: this is not the residents upload file. Its first row is “{found}”, but it must be: {columns}.":
+    "បានបដិសេធ៖ នេះមិនមែនជាឯកសារសម្រាប់ផ្ទុកឡើងអ្នកស្នាក់នៅទេ។ ជួរដេកទីមួយរបស់វាគឺ “{found}” ប៉ុន្តែត្រូវតែជា៖ {columns}។",
+  "Rejected: this is the “{name}” file. It is only for reading and can't be uploaded.":
+    "បានបដិសេធ៖ នេះជាឯកសារ “{name}”។ វាសម្រាប់តែមើលប៉ុណ្ណោះ មិនអាចផ្ទុកឡើងបានទេ។",
+  "Download the sample file, put your residents in its “Students” sheet, and upload that file.":
+    "សូមទាញយកឯកសារគំរូ ដាក់អ្នកស្នាក់នៅក្នុងសន្លឹក “Students” របស់វា រួចផ្ទុកឡើងឯកសារនោះ។",
+  "Only the sample file, or a file from “Export Excel”, can be uploaded. Other files (such as “Export pay status” or reports) are rejected.":
+    "អាចផ្ទុកឡើងបានតែឯកសារគំរូ ឬឯកសារពី “ទាញយក Excel” ប៉ុណ្ណោះ។ ឯកសារផ្សេងទៀត (ដូចជា “ទាញយក ស្ថានភាពបង់ប្រាក់” ឬរបាយការណ៍) នឹងត្រូវបដិសេធ។",
   "Rejected: the columns don't match the sample file.": "បានបដិសេធ៖ ជួរឈរមិនត្រូវនឹងឯកសារគំរូទេ។",
   "Extra column(s) not allowed: {columns}.": "មិនអនុញ្ញាតជួរឈរបន្ថែម៖ {columns}។",
   "(empty)": "(ទទេ)",

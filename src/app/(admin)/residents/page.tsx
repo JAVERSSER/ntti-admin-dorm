@@ -13,6 +13,7 @@ import { degreeNames } from "@/lib/degrees";
 import { majorNames } from "@/lib/majors";
 import { ResidentFormButton, type ResidentFormOptions } from "./resident-form";
 import { UploadButton } from "./upload";
+import { residentExamples } from "@/lib/resident-csv";
 import { ExportPdfButton, ExportUnpaidButton } from "./export-pdf-button";
 import { ResidentsBoard, type ResidentRow } from "./residents-board";
 import type { DormResident } from "@/lib/types";
@@ -89,7 +90,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
           <>
             <ExportUnpaidButton month={monthParam} />
             <ExportPdfButton />
-            <UploadButton />
+            <UploadButton examples={residentExamples(all)} />
             <ResidentFormButton options={formOptions} />
           </>
         }

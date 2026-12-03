@@ -6,6 +6,7 @@ import { degreeNames } from "@/lib/degrees";
 import { majorNames } from "@/lib/majors";
 import { ResidentFormButton, type ResidentFormOptions } from "./resident-form";
 import { UploadButton } from "./upload";
+import { residentExamples } from "@/lib/resident-csv";
 import { ExportExcelButton, ExportPdfButton } from "./export-pdf-button";
 import { ResidentsRoster } from "./roster";
 import type { DormResident } from "@/lib/types";
@@ -37,6 +38,8 @@ export async function ResidentsSection() {
       .filter((s) => s.is_active)
       .map((s) => ({ value: s.code as string, label: `${s.code} — ${s.name}` })),
   };
+  // Upload preview: the same two residents as the downloaded sample (first two current residents by room, then name).
+  const uploadExamples = residentExamples(rows);
   const rooms = [...new Set([...(roomsRes.data ?? []).map((r) => r.name as string), ...rows.map((r) => r.room)])].sort();
 
   return (
@@ -47,7 +50,7 @@ export async function ResidentsSection() {
           <>
             <ExportExcelButton />
             <ExportPdfButton />
-            <UploadButton />
+            <UploadButton examples={uploadExamples} />
             <ResidentFormButton options={formOptions} />
           </>
         }

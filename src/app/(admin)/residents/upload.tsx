@@ -13,17 +13,19 @@ import { useT } from "@/i18n/client";
 
 type Result = { ok: boolean; message: string; file: string };
 
-/** Example rows shown in the dialog (the downloaded sample uses this dormitory's own lists). */
-const PREVIEW = [
-  ["A101", "សុខ ដារា", "Bachelor's degree", "Information Technology", "Year 1", "NTTI", ""],
-  ["A102", "Chan Sophea", "Bachelor's degree", "Accounting", "Year 2", "NTTI", ""],
+/** Made-up example rows, used only when the dormitory has fewer than two residents (as in the downloaded sample). */
+const MADE_UP: string[][] = [
+  ["A101", "សុខ ដារា", "012 345 678", "Bachelor's degree", "Information Technology", "Year 1", "NTTI", ""],
+  ["A102", "Chan Sophea", "", "Bachelor's degree", "Accounting", "Year 2", "NTTI", ""],
 ];
 
 /**
  * Upload many residents at once from an Excel (.xlsx) or CSV file that follows the sample file exactly.
  * The dialog explains the columns, offers the sample, and shows whether the upload passed or was rejected.
  */
-export function UploadButton() {
+export function UploadButton({ examples = [] }: { examples?: string[][] }) {
+  // The first two current residents, like the downloaded sample; made-up rows fill in when there are fewer.
+  const preview = [...examples, ...MADE_UP.slice(examples.length)].slice(0, 2);
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, startTransition] = useTransition();
@@ -156,7 +158,7 @@ export function UploadButton() {
                   </tr>
                 </thead>
                 <tbody>
-                  {PREVIEW.map((row, i) => (
+                  {preview.map((row, i) => (
                     <tr key={i} className="border-t border-slate-100">
                       {row.map((v, j) => (
                         <td key={j} className="whitespace-nowrap px-3 py-1.5 text-slate-600">
@@ -186,6 +188,7 @@ export function UploadButton() {
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/50">
             <p className="font-semibold text-slate-900">{t("Rules")}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <li>{t("Only the sample file, or a file from “Export Excel”, can be uploaded. Other files (such as “Export pay status” or reports) are rejected.")}</li>
               <li>{t("Keep the first row exactly as in the sample. Adding, removing, renaming or moving a column is rejected.")}</li>
               <li>{t("One resident per row. A resident already in the same room with the same name is updated, not added twice.")}</li>
               <li>{t("Fill the “Students” sheet of the sample and upload that .xlsx file as it is. A CSV must be saved as “CSV UTF-8” so Khmer names stay correct.")}</li>

@@ -6,13 +6,15 @@
 export const RESIDENT_COLUMNS = ["room", "full_name", "phone", "degree", "major", "grade", "institution", "note"] as const;
 export type ResidentColumn = (typeof RESIDENT_COLUMNS)[number];
 
-/** The sample's columns before "phone" was added; such files are still accepted and leave phone numbers as they are. */
-const OLD_RESIDENT_COLUMNS: readonly ResidentColumn[] = RESIDENT_COLUMNS.filter((c) => c !== "phone");
-
-/** The columns a file uses: the current layout, or the old one without "phone". */
-export function residentColumnsOf(table: string[][]): readonly ResidentColumn[] {
-  const header = trimEnd(table[0] ?? []).map(norm);
-  return header.length === OLD_RESIDENT_COLUMNS.length && header.every((h, i) => h === OLD_RESIDENT_COLUMNS[i]) ? OLD_RESIDENT_COLUMNS : RESIDENT_COLUMNS;
+/**
+ * Example rows for the Upload dialog and the downloaded sample: the first two current residents
+ * (from a list already sorted by room, then name), as cells in the order of RESIDENT_COLUMNS.
+ */
+export function residentExamples(rows: readonly ({ is_active: boolean } & Partial<Record<ResidentColumn, string | null>>)[]): string[][] {
+  return rows
+    .filter((r) => r.is_active)
+    .slice(0, 2)
+    .map((r) => RESIDENT_COLUMNS.map((c) => r[c] ?? ""));
 }
 
 /** What each column means, shown in the Upload dialog. */
@@ -50,8 +52,11 @@ export function checkResidentTable(table: string[][], t: Translate): string | nu
   if (table.length === 0) return t("Rejected: the file is empty.");
   const header = trimEnd(table[0]).map(norm);
   const expected = RESIDENT_COLUMNS.join(", ");
-  const columns = residentColumnsOf(table);
-  if (columns !== RESIDENT_COLUMNS) return checkRows(table, columns, t);
+
+  // A different file altogether (another export, a report, or a list whose header row was deleted):
+  // say so plainly instead of listing every missing column.
+  const other = otherFileError(table, t);
+  if (other) return other;
 
   const extra = header.filter((h) => !(RESIDENT_COLUMNS as readonly string[]).includes(h));
   const missing = RESIDENT_COLUMNS.filter((c) => !header.includes(c));
@@ -69,11 +74,32 @@ export function checkResidentTable(table: string[][], t: Translate): string | nu
     return t("Rejected: the columns are in the wrong order. The first row must be exactly: {columns}", { columns: expected });
   }
 
-  return checkRows(table, RESIDENT_COLUMNS, t);
+  return checkRows(table, t);
+}
+
+/**
+ * Whether the file is clearly not the residents sample at all: its first row has no "full_name"
+ * and fewer than half of the sample's column names. Returns the message to show, or null.
+ */
+export function otherFileError(table: string[][], t: Translate): string | null {
+  if (table.length === 0) return null;
+  const header = trimEnd(table[0]).map(norm);
+  const known = header.filter((h) => (RESIDENT_COLUMNS as readonly string[]).includes(h)).length;
+  if (header.includes("full_name") || known * 2 >= RESIDENT_COLUMNS.length) return null;
+
+  const how = t("Download the sample file, put your residents in its “Students” sheet, and upload that file.");
+  // The "Export pay status" list (Residents page) looks similar but is only for reading.
+  if (header.includes(norm(t("Amount due"))) || header.includes("amount due")) {
+    return `${t("Rejected: this is the “{name}” file. It is only for reading and can't be uploaded.", { name: t("Export pay status") })} ${how}`;
+  }
+  const shown = trimEnd(table[0]).map((c) => c.trim()).join(", ");
+  const found = shown.length > 80 ? `${shown.slice(0, 80)}…` : shown;
+  return `${t("Rejected: this is not the residents upload file. Its first row is “{found}”, but it must be: {columns}.", { found, columns: RESIDENT_COLUMNS.join(", ") })} ${how}`;
 }
 
 /** Row count and width, once the header is known to be right. */
-function checkRows(table: string[][], columns: readonly ResidentColumn[], t: Translate): string | null {
+function checkRows(table: string[][], t: Translate): string | null {
+  const columns = RESIDENT_COLUMNS;
   const rows = table.slice(1);
   if (rows.length === 0) return t("Rejected: the file has no residents. Add one resident per row under the first row.");
   if (rows.length > MAX_RESIDENT_ROWS) return t("Rejected: too many rows (max {n}).", { n: MAX_RESIDENT_ROWS.toLocaleString("en-US") });
