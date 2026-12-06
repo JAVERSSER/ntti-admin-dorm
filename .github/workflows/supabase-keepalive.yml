@@ -2,9 +2,18 @@
 # with no activity). Runs every day, independent of Vercel: it sends one tiny
 # read query straight to the database.
 #
-# Needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
-#   SUPABASE_URL               e.g. https://xxxx.supabase.co
-#   SUPABASE_SERVICE_ROLE_KEY  the service role key (same as in .env.local)
+# Needs two REPOSITORY secrets in THIS repository (ntti-admin-dorm):
+#   GitHub → Settings → Secrets and variables → Actions → "Secrets" tab
+#   → "Repository secrets" → New repository secret
+#     SUPABASE_URL   the Project URL, e.g. https://xxxx.supabase.co
+#     SUPABASE_KEY   the PUBLISHABLE key (sb_publishable_…) or the legacy anon key
+# Never use the service_role / sb_secret_ key here: this job does not need it.
+# (SUPABASE_URL is not secret, so a repository *variable* of that name works too.)
+#
+# The query is the database function public.keepalive()
+# (supabase/migrations/20261206100000_keepalive_rpc.sql). It returns only `true`.
+# The publishable key cannot read payment_submissions directly, on purpose:
+# RLS and the table grants keep anon out.
 name: Supabase keep-alive
 
 on:
@@ -12,18 +21,117 @@ on:
     - cron: "0 1 * * *" # every day at 01:00 UTC (08:00 Cambodia)
   workflow_dispatch: # lets you run it by hand from the Actions tab
 
+permissions: {} # this job only talks to Supabase, not to the repository
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
     steps:
-      - name: Query the database
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Check Supabase secrets
         run: |
-          status=$(curl -s -o /dev/null -w "%{http_code}" \
-            "$SUPABASE_URL/rest/v1/payment_submissions?select=id&limit=1" \
+          # Prints only "set"/"missing" and the key TYPE, never a value.
+          ok=true
+          for name in SUPABASE_URL SUPABASE_KEY; do
+            if [ -n "${!name}" ]; then
+              echo "$name: set"
+            else
+              echo "::error title=Missing secret::$name is empty. Add it under Settings → Secrets and variables → Actions → Secrets → Repository secrets of THIS repository (not Environment, Codespaces or Dependabot secrets), with exactly this name."
+              ok=false
+            fi
+          done
+          $ok || exit 1
+
+          # Spaces or a newline pasted into a secret break the request.
+          for name in SUPABASE_URL SUPABASE_KEY; do
+            case "${!name}" in
+              *[[:space:]]*)
+                echo "::error title=Bad secret::$name contains spaces or a line break. Paste it again without them."
+                exit 1 ;;
+            esac
+          done
+
+          url="${SUPABASE_URL%/}"
+          if [[ ! "$url" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "::error title=Bad SUPABASE_URL::SUPABASE_URL must be the Project URL only, like https://xxxx.supabase.co (no /rest/v1 or other path)."
+            exit 1
+          fi
+          echo "SUPABASE_URL: looks like a project URL"
+
+          key="$SUPABASE_KEY"
+          case "$key" in
+            sb_secret_*)
+              echo "::error title=Wrong key::SUPABASE_KEY is a SECRET key (sb_secret_…). Use the publishable key (sb_publishable_…) instead, and consider rotating the secret key."
+              exit 1 ;;
+            sb_publishable_*)
+              echo "SUPABASE_KEY: publishable key" ;;
+            eyJ*.*.*)
+              # Legacy JWT key: read only the "role" claim from its payload.
+              payload=$(printf '%s' "$key" | cut -d. -f2 | tr '_-' '/+')
+              while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
+              role=$(printf '%s' "$payload" | base64 -d 2>/dev/null | grep -o '"role" *: *"[a-z_]*"' | grep -o '[a-z_]*"$' | tr -d '"')
+              if [ "$role" = "service_role" ]; then
+                echo "::error title=Wrong key::SUPABASE_KEY is the service_role key. Use the publishable key (sb_publishable_…) or the legacy anon key."
+                exit 1
+              elif [ "$role" = "anon" ]; then
+                echo "SUPABASE_KEY: legacy anon key"
+              else
+                echo "::error title=Bad SUPABASE_KEY::SUPABASE_KEY is not a valid Supabase API key. Copy the publishable key from Supabase → Project Settings → API Keys."
+                exit 1
+              fi ;;
+            *)
+              echo "::error title=Bad SUPABASE_KEY::SUPABASE_KEY is not a Supabase API key. Copy the publishable key (sb_publishable_…) from Supabase → Project Settings → API Keys."
+              exit 1 ;;
+          esac
+
+      - name: Query the database
+        run: |
+          url="${SUPABASE_URL%/}/rest/v1/rpc/keepalive"
+          body_file="$RUNNER_TEMP/keepalive-response.txt"
+
+          rc=0
+          status=$(curl -sS -o "$body_file" -w "%{http_code}" \
+            --connect-timeout 10 --max-time 30 \
+            --retry 3 --retry-delay 5 --retry-connrefused \
+            -X POST "$url" \
             -H "apikey: $SUPABASE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_KEY")
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}') || rc=$?
+
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=Network error::Could not reach Supabase (curl exit code $rc). Check that SUPABASE_URL is the right Project URL and that the project exists."
+            exit 1
+          fi
+
           echo "Supabase responded with HTTP $status"
-          test "$status" = "200"
+          # The response never holds secrets or data (only `true` or an error message).
+          body=$(head -c 500 "$body_file")
+
+          case "$status" in
+            200)
+              if [ "$body" = "true" ]; then
+                echo "Database answered: keep-alive OK"
+                exit 0
+              fi
+              echo "::error title=Unexpected answer::HTTP 200 but the answer was not 'true': $body"
+              exit 1 ;;
+            401|403)
+              echo "::error title=Authentication failed::Supabase refused the key (HTTP $status): $body"
+              echo "Check that SUPABASE_KEY is this project's publishable key, and that supabase/migrations/20261206100000_keepalive_rpc.sql has been run (it lets anon call keepalive())."
+              exit 1 ;;
+            404)
+              echo "::error title=Function missing::public.keepalive() was not found (HTTP 404): $body"
+              echo "Run supabase/migrations/20261206100000_keepalive_rpc.sql in the Supabase SQL Editor."
+              exit 1 ;;
+            5*)
+              echo "::error title=Database error::Supabase returned HTTP $status: $body"
+              echo "The project may be paused (restore it in the Supabase dashboard) or having an outage."
+              exit 1 ;;
+            *)
+              echo "::error title=Unexpected response::Supabase returned HTTP $status: $body"
+              exit 1 ;;
+          esac

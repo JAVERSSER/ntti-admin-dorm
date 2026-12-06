@@ -1505,3 +1505,19 @@ create unique index if not exists dorm_expenses_recurring_month_key
 
 -- Tell the API about the new tables and columns right away.
 notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------------
+-- One QR at a time per student and month (20261206200000_qr_create_locks.sql)
+-- * qr_create_locks  held while the user app makes a QR, so a double tap on a
+--                    slow connection cannot make two PayWay transactions
+-- ---------------------------------------------------------------------------
+create table if not exists public.qr_create_locks (
+  key        text primary key check (char_length(key) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+
+alter table public.qr_create_locks enable row level security;
+revoke all on public.qr_create_locks from anon, authenticated;
+
+notify pgrst, 'reload schema';
