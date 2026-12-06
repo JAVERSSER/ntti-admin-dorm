@@ -8,7 +8,6 @@
 #     SUPABASE_URL   the Project URL, e.g. https://xxxx.supabase.co
 #     SUPABASE_KEY   the PUBLISHABLE key (sb_publishable_…) or the legacy anon key
 # Never use the service_role / sb_secret_ key here: this job does not need it.
-# (SUPABASE_URL is not secret, so a repository *variable* of that name works too.)
 #
 # The query is the database function public.keepalive()
 # (supabase/migrations/20261206100000_keepalive_rpc.sql). It returns only `true`.
@@ -29,7 +28,7 @@ jobs:
     timeout-minutes: 5
     environment: production
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
     steps:
       - name: Check Supabase secrets
