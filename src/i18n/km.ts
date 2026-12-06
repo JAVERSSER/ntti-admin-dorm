@@ -731,7 +731,14 @@ export const km: Record<string, string> = {
   "Paid twice": "បង់ពីរដង",
   "{n} resident paid more than once for the same month": "អ្នកស្នាក់នៅ {n} នាក់បានបង់ច្រើនដងសម្រាប់ខែតែមួយ",
   "{n} residents paid more than once for the same month": "អ្នកស្នាក់នៅ {n} នាក់បានបង់ច្រើនដងសម្រាប់ខែតែមួយ",
-  "Refund the extra payment, or tell them it counts for another month. Their cards are marked Paid twice.": "សូមសងប្រាក់ដែលលើស ឬប្រាប់ពួកគេថាវាគិតសម្រាប់ខែផ្សេង។ កាតរបស់ពួកគេត្រូវបានសម្គាល់ថា បង់ពីរដង។",
+  "Reject the extra payment and keep the other one. Then refund the extra money in ABA or cash yourself.": "សូមបដិសេធការបង់ប្រាក់ដែលលើស ហើយរក្សាទុកមួយទៀត។ បន្ទាប់មក សូមសងប្រាក់ដែលលើសវិញតាម ABA ឬសាច់ប្រាក់ដោយខ្លួនឯង។",
+  "Reject this one": "បដិសេធមួយនេះ",
+  "Reject this extra payment?": "បដិសេធការបង់ប្រាក់ដែលលើសនេះ?",
+  "Reject {reference} ({date}) and keep {kept} ({keptDate}). {name} stays paid for {month}. Refund the extra money yourself: rejecting here does not send it back.":
+    "បដិសេធ {reference} ({date}) ហើយរក្សាទុក {kept} ({keptDate})។ {name} នៅតែរាប់ថាបានបង់សម្រាប់ {month}។ សូមសងប្រាក់ដែលលើសវិញដោយខ្លួនឯង៖ ការបដិសេធនៅទីនេះមិនផ្ញើប្រាក់ត្រឡប់វិញទេ។",
+  "Extra payment rejected. The other one is kept.": "បានបដិសេធការបង់ប្រាក់ដែលលើស។ មួយទៀតត្រូវបានរក្សាទុក។",
+  "This is the only approved payment for this resident and month, so it cannot be rejected as extra. Refresh the page.":
+    "នេះជាការបង់ប្រាក់ដែលបានអនុម័តតែមួយគត់សម្រាប់អ្នកស្នាក់នៅ និងខែនេះ ដូច្នេះមិនអាចបដិសេធជាការបង់លើសបានទេ។ សូមផ្ទុកទំព័រឡើងវិញ។",
   "{name} · Room {room} will count as unpaid, and the resident is told to contact the office about a refund. Refund the money in ABA yourself: rejecting here does not send it back.":
     "{name} · បន្ទប់ {room} នឹងរាប់ថាមិនទាន់បង់ ហើយអ្នកស្នាក់នៅនឹងត្រូវបានប្រាប់ឱ្យទាក់ទងការិយាល័យអំពីការសងប្រាក់វិញ។ សូមសងប្រាក់វិញនៅក្នុង ABA ដោយខ្លួនឯង៖ ការបដិសេធនៅទីនេះមិនផ្ញើប្រាក់ត្រឡប់វិញទេ។",
   "This payment was already decided. Refresh the page.": "ការបង់ប្រាក់នេះត្រូវបានសម្រេចរួចហើយ។ សូមផ្ទុកទំព័រឡើងវិញ។",

@@ -7,13 +7,37 @@ import { ReceiptActions, copyText } from "./receipt-actions";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { cn } from "@/components/ui/cn";
-import { deleteRejectedPayment, reviewSubmission } from "./actions";
+import { deleteRejectedPayment, rejectExtraPayment, reviewSubmission } from "./actions";
 import { formatUsd } from "@/lib/money";
 import type { BoardRow } from "./payments-board";
 import { useT } from "@/i18n/client";
 
-function amountLabel(s: BoardRow): string | null {
+export function amountLabel(s: BoardRow): string | null {
   return s.amount != null ? `${Number(s.amount).toFixed(2)} ${s.currency ?? "USD"}` : null;
+}
+
+/** Paid twice: reject this payment; the other approved one (kept) still counts, so the resident stays paid. */
+export function RejectExtra({ row: s, kept }: { row: BoardRow; kept: BoardRow }) {
+  const t = useT();
+  return (
+    <ConfirmAction
+      action={() => rejectExtraPayment(s.id)}
+      title={t("Reject this extra payment?")}
+      description={t("Reject {reference} ({date}) and keep {kept} ({keptDate}). {name} stays paid for {month}. Refund the extra money yourself: rejecting here does not send it back.", {
+        reference: s.reference,
+        date: s.submittedAt,
+        kept: kept.reference,
+        keptDate: kept.submittedAt,
+        name: s.student_name,
+        month: s.forMonthLabel,
+      })}
+      confirmLabel={t("Reject this one")}
+      confirmVariant="danger"
+      variant="secondary"
+    >
+      <X className="h-4 w-4" /> {t("Reject this one")}
+    </ConfirmAction>
+  );
 }
 
 /** One payment in the grid. Clicking it opens the shared detail pop-up (PaymentDetail). */
@@ -61,6 +85,7 @@ export function SubmissionCard({ row: s, duplicate, onOpen }: { row: BoardRow; d
 export function PaymentDetail({
   row: s,
   duplicate,
+  kept,
   fee,
   position,
   total,
@@ -72,6 +97,8 @@ export function PaymentDetail({
 }: {
   row: BoardRow;
   duplicate?: boolean;
+  /** Paid twice: the other approved payment, which stays when this one is rejected. */
+  kept?: BoardRow;
   /** Monthly fee from Settings (USD), or null when not set. */
   fee: number | null;
   /** 0-based index of this payment in the current tab. */
@@ -131,7 +158,7 @@ export function PaymentDetail({
       <Check className="h-4 w-4" /> {t("Approve")}
     </ConfirmAction>
   );
-  const reject = (
+  const reject = kept ? <RejectExtra row={s} kept={kept} /> : (
     <ConfirmAction
       action={(reason) => reviewSubmission(s.id, "rejected", reason ?? "")}
       title={t("Reject this payment?")}
@@ -175,13 +202,14 @@ export function PaymentDetail({
     </ConfirmAction>
   );
   // pending → Approve / Reject · rejected → Delete / Approve · approved upload → back to pending · PayWay → nothing.
+  // Approved and paid twice (PayWay too) → reject this one, the other stays.
   // Keyed by payment, so a confirm pop-up never carries over to the next payment.
-  const actions = !reviewable ? null : s.status === "pending" ? (
+  const actions = !reviewable ? (kept ? reject : null) : s.status === "pending" ? (
     <>{reject}{approve}</>
   ) : s.status === "rejected" ? (
     <>{remove}{approve}</>
   ) : (
-    toPending
+    <>{kept && reject}{toPending}</>
   );
 
   const navBtn =
@@ -394,7 +422,7 @@ function IdRow({ label, value }: { label: string; value: string }) {
 }
 
 /** How the money came: ABA KHQR, a screenshot upload, or added by hand at the office. */
-function paidVia(s: BoardRow, t: ReturnType<typeof useT>): string {
+export function paidVia(s: BoardRow, t: ReturnType<typeof useT>): string {
   if (s.payway_tran_id) return "ABA KHQR";
   const method = s.manual_method ?? (s.is_cash ? "cash" : null);
   if (method === "cash") return t("Cash");

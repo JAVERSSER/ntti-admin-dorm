@@ -5,9 +5,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/components/ui/cn";
-import { PaymentDetail, SubmissionCard } from "./submission-card";
+import { PaymentDetail, RejectExtra, SubmissionCard, amountLabel, paidVia } from "./submission-card";
 import { formatNumber } from "@/lib/format";
 import { nameKey } from "@/lib/match";
 import type { PaymentSubmission, SubmissionStatus } from "@/lib/types";
@@ -94,13 +95,19 @@ export function PaymentsBoard({
       groups.set(key, [...(groups.get(key) ?? []), r]);
     }
     const ids = new Set<string>();
-    const people: { name: string; room: string; month: string; count: number }[] = [];
+    const people: { name: string; room: string; month: string; payments: BoardRow[] }[] = [];
+    // Payment → the other approved payment that stays when this one is rejected as the extra.
+    const kept = new Map<string, BoardRow>();
     for (const g of groups.values()) {
       if (g.length < 2) continue;
-      g.forEach((r) => ids.add(r.id));
-      people.push({ name: g[0].student_name, room: g[0].room, month: g[0].forMonthLabel, count: g.length });
+      for (const r of g) {
+        ids.add(r.id);
+        const other = g.find((o) => o.id !== r.id && o.status === "approved");
+        if (other) kept.set(r.id, other);
+      }
+      people.push({ name: g[0].student_name, room: g[0].room, month: g[0].forMonthLabel, payments: g });
     }
-    return { ids, people };
+    return { ids, people, kept };
   }, [rows]);
   const visible = useMemo(() => rows.filter((r) => r.status === tab), [rows, tab]);
 
@@ -163,11 +170,27 @@ export function PaymentsBoard({
           <p className="font-semibold">
             {t(duplicates.people.length === 1 ? "{n} resident paid more than once for the same month" : "{n} residents paid more than once for the same month", { n: duplicates.people.length })}
           </p>
-          <p className="mt-0.5 text-xs">{t("Refund the extra payment, or tell them it counts for another month. Their cards are marked Paid twice.")}</p>
-          <ul className="mt-2 flex flex-wrap gap-2 text-xs">
+          <p className="mt-0.5 text-xs">{t("Reject the extra payment and keep the other one. Then refund the extra money in ABA or cash yourself.")}</p>
+          <ul className="mt-3 grid gap-2 lg:grid-cols-2">
             {duplicates.people.map((p) => (
-              <li key={`${p.room}|${p.name}|${p.month}`} className="rounded-md bg-surface px-2 py-1 ring-1 ring-orange-200">
-                <b>{p.name}</b> · {t("Room {room}", { room: p.room })} · {p.month} · ×{p.count}
+              <li key={`${p.room}|${p.name}|${p.month}`} className="rounded-md bg-surface px-3 py-2 ring-1 ring-orange-200">
+                <p className="text-sm"><b>{p.name}</b> · {t("Room {room}", { room: p.room })} · {p.month} · ×{p.payments.length}</p>
+                <ul className="mt-1 divide-y divide-slate-100">
+                  {p.payments.map((r) => {
+                    const other = duplicates.kept.get(r.id);
+                    return (
+                      <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-slate-600">
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-1.5">
+                            <b className="text-slate-900">{amountLabel(r) ?? "—"}</b> {paidVia(r, t)} <StatusBadge status={r.status} />
+                          </p>
+                          <p className="mt-0.5">{r.submittedAt} · <span className="font-mono">{r.reference}</span></p>
+                        </div>
+                        {other && <RejectExtra row={r} kept={other} />}
+                      </li>
+                    );
+                  })}
+                </ul>
               </li>
             ))}
           </ul>
@@ -208,6 +231,7 @@ export function PaymentsBoard({
         <PaymentDetail
           row={openRow}
           duplicate={duplicates.ids.has(openRow.id)}
+          kept={duplicates.kept.get(openRow.id)}
           fee={fee}
           position={openIndex}
           total={visible.length}
