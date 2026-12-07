@@ -85,7 +85,7 @@ export default async function ResidentsPage({ searchParams }: PageProps<"/reside
       <PageHeader
         title={t("Residents")}
         back={{ href: `/overview?month=${monthParam}`, label: t("Overview") }}
-        description={t("Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.", { period: periodLabel })}
+        description={t("Who has paid for {period}. A resident counts as paid when a payment with their name is approved.", { period: periodLabel })}
         actions={
           <>
             <ExportUnpaidButton month={monthParam} />

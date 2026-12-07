@@ -156,7 +156,7 @@ export const km: Record<string, string> = {
   "Move back in": "ចូលស្នាក់នៅវិញ",
 
   // Payments
-  "Payment screenshots submitted by residents · paying for {period}": "រូបថតការបង់ប្រាក់ដែលអ្នកស្នាក់នៅបានផ្ញើ · បង់សម្រាប់ {period}",
+  "Payments from residents · paying for {period}": "ការបង់ប្រាក់របស់អ្នកស្នាក់នៅ · បង់សម្រាប់ {period}",
   "Search name or reference…": "ស្វែងរកឈ្មោះ ឬលេខយោង…",
   Room: "បន្ទប់",
   "Room {room}": "បន្ទប់ {room}",
@@ -208,8 +208,8 @@ export const km: Record<string, string> = {
   "Payment moved back to pending.": "បានដាក់ការបង់ប្រាក់ត្រឡប់ទៅរង់ចាំវិញ។",
 
   // Residents
-  "Who has paid for {period}. A resident counts as paid when a screenshot with their name was approved.":
-    "អ្នកដែលបានបង់សម្រាប់ {period}។ អ្នកស្នាក់នៅរាប់ថាបានបង់ នៅពេលរូបថតដែលមានឈ្មោះរបស់គេត្រូវបានអនុម័ត។",
+  "Who has paid for {period}. A resident counts as paid when a payment with their name is approved.":
+    "អ្នកដែលបានបង់សម្រាប់ {period}។ អ្នកស្នាក់នៅរាប់ថាបានបង់ នៅពេលការបង់ប្រាក់ដែលមានឈ្មោះរបស់គេត្រូវបានអនុម័ត។",
   "{n} payment this month did not match any resident": "ការបង់ប្រាក់ {n} ក្នុងខែនេះ មិនត្រូវនឹងអ្នកស្នាក់នៅណាមួយទេ",
   "{n} payments this month did not match any resident": "ការបង់ប្រាក់ {n} ក្នុងខែនេះ មិនត្រូវនឹងអ្នកស្នាក់នៅណាមួយទេ",
   "The name is spelled differently or the person is not on the list. Fix the spelling with Edit, or add them.":
@@ -935,8 +935,8 @@ export const km: Record<string, string> = {
   "Choose how many extra days residents have to pay.": "សូមជ្រើសរើសចំនួនថ្ងៃបន្ថែមដែលអ្នកស្នាក់នៅអាចបង់បាន។",
   "{n} day": "{n} ថ្ងៃ",
   "{n} days": "{n} ថ្ងៃ",
-  "Set it once: every month follows it. For a resident who pays late, use Late payments.":
-    "កំណត់តែម្តង៖ គ្រប់ខែនឹងប្រើវា។ សម្រាប់អ្នកស្នាក់នៅដែលបង់យឺត សូមប្រើ «ការបង់យឺត»។",
+  "Set it once: every month follows it. For a resident who pays late, use Payments → Add payment manually.":
+    "កំណត់តែម្តង៖ គ្រប់ខែនឹងប្រើវា។ សម្រាប់អ្នកស្នាក់នៅដែលបង់យឺត សូមប្រើ «ការបង់ប្រាក់ → បន្ថែមការបង់ប្រាក់ដោយដៃ»។",
   "{months} had dates set one by one. Saving removes them, so every month follows this schedule.":
     "ខែ {months} មានកាលបរិច្ឆេទកំណត់ដាច់ដោយឡែក។ ការរក្សាទុកនឹងលុបវាចេញ ដើម្បីឱ្យគ្រប់ខែប្រើកាលវិភាគនេះ។",
   "Choose from 0 to 28 days.": "សូមជ្រើសរើសពី ០ ដល់ ២៨ ថ្ងៃ។",

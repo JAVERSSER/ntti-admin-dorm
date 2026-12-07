@@ -151,7 +151,7 @@ export function DefaultScheduleForm({
       <div className="flex flex-wrap items-center gap-2">
         <CalendarClock className="h-4 w-4 text-slate-500" />
         <p className="font-semibold text-slate-900">{t("Default schedule")}</p>
-        <p className="w-full text-xs text-slate-500">{t("Set it once: every month follows it. For a resident who pays late, use Late payments.")}</p>
+        <p className="w-full text-xs text-slate-500">{t("Set it once: every month follows it. For a resident who pays late, use Payments → Add payment manually.")}</p>
       </div>
 
       {!saved && !builtIn && (

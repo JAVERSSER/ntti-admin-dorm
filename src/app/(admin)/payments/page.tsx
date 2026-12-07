@@ -85,7 +85,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
 
   return (
     <>
-      <PageHeader title={t("Payments")} back={{ href: "/overview", label: t("Overview") }} description={t("Payment screenshots submitted by residents · paying for {period}", { period: periodLabel })} actions={
+      <PageHeader title={t("Payments")} back={{ href: "/overview", label: t("Overview") }} description={t("Payments from residents · paying for {period}", { period: periodLabel })} actions={
           <>
             <RecordCashButton options={cashOptions} />
             <Link
