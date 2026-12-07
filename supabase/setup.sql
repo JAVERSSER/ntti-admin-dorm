@@ -2,9 +2,12 @@
 -- DormPay — ONE-FILE SETUP for a NEW Supabase database.
 -- Supabase → SQL Editor → paste this whole file → Run.
 --
--- = every file in migrations/ (in filename order) + seed.sql.
--- Safe to run again. Generated from those files: if you change a migration,
--- rebuild this file (or run the migrations one by one).
+-- = the migrations/ files + seed.sql in one file. If you add a migration later,
+-- add it here too.
+--
+-- RUN IT ONCE, on a new, empty database. A second run stops with
+-- "type admin_role already exists". On a database that already has DormPay, run
+-- only the missing files in migrations/ (fix-database.sql, section 1, finds them).
 --
 -- After it runs:
 --   1. Authentication → Providers: keep Email on, turn OFF sign-ups.
@@ -1520,4 +1523,29 @@ create table if not exists public.qr_create_locks (
 alter table public.qr_create_locks enable row level security;
 revoke all on public.qr_create_locks from anon, authenticated;
 
+notify pgrst, 'reload schema';
+
+
+-- ---------------------------------------------------------------------------
+-- Keep-alive ping for the GitHub workflow (20261206100000_keepalive_rpc.sql)
+-- * keepalive()  returns only `true`, so the publishable key can keep the free
+--                project awake without reading any data
+-- ---------------------------------------------------------------------------
+create or replace function public.keepalive()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1 from public.payment_submissions limit 1;
+  return true;
+end;
+$$;
+
+revoke all on function public.keepalive() from public, anon, authenticated;
+grant execute on function public.keepalive() to anon;
+
+-- Tell the API about the new function right away.
 notify pgrst, 'reload schema';
